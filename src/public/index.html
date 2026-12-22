@@ -1,0 +1,655 @@
+<!DOCTYPE html>
+<html lang="en-IN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nimantran – Meeting Invite</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect x='3' y='6' width='26' height='23' rx='3' fill='%231565c0'/><rect x='3' y='6' width='26' height='7' rx='3' fill='%230d47a1'/><rect x='9' y='3' width='3' height='7' rx='1' fill='%230d47a1'/><rect x='20' y='3' width='3' height='7' rx='1' fill='%230d47a1'/><rect x='8' y='17' width='6' height='5' fill='white'/></svg>">
+<style>
+  :root { --blue: #1565c0; --blue-dark: #0d47a1; --blue-light: #e3f2fd; --green: #2e7d32; --green-light: #e8f5e9;
+          --orange: #ef6c00; --orange-light: #fff3e0; --red: #c62828; --red-light: #ffebee; --grey: #f5f7fa; --line: #d7dde5; --text: #1f2933; --muted: #66727f; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif; color: var(--text); background: var(--grey); font-size: 14px; }
+  header { background: var(--blue); color: #fff; padding: 12px 24px; display: flex; align-items: center; gap: 16px; }
+  header h1 { font-size: 19px; margin: 0; font-weight: 600; }
+  header .sub { font-size: 13px; opacity: .85; }
+  header .spacer { flex: 1; }
+  .pill { font-size: 12px; padding: 4px 10px; border-radius: 12px; background: rgba(255,255,255,.15); }
+  .pill.warn { background: var(--orange); }
+  .pill.good { background: var(--green); }
+  header button { background: #fff; color: var(--blue); }
+  main { display: grid; grid-template-columns: minmax(340px, 1fr) minmax(380px, 1fr); gap: 16px; padding: 14px 20px; max-width: 1400px; margin: 0 auto; align-items: start; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 12px 16px; }
+  .card + .card { margin-top: 14px; }
+  .sendbar { position: sticky; bottom: 0; background: #fff; margin: 10px -16px -12px; padding: 4px 16px 12px; border-top: 1px solid #eef1f5; border-radius: 0 0 8px 8px; }
+  textarea#paste.dup { background: #ffebee; border-color: var(--red); }
+  h2 { font-size: 15px; margin: 0 0 8px; color: var(--blue-dark); }
+  h2 .n { display: inline-block; width: 22px; height: 22px; line-height: 22px; text-align: center; border-radius: 50%; background: var(--blue); color: #fff; font-size: 12px; margin-right: 6px; }
+  label.f { display: block; font-size: 12px; color: var(--muted); margin: 7px 0 2px; }
+  input[type=text], input[type=email], input[type=date], input[type=time], input[type=url], textarea {
+    width: 100%; font: inherit; padding: 7px 9px; border: 1px solid var(--line); border-radius: 6px; background: #fff; color: var(--text); }
+  input:focus, textarea:focus { outline: 2px solid var(--blue-light); border-color: var(--blue); }
+  input.edited, textarea.edited { border-color: var(--orange); }
+  textarea#description { min-height: 64px; max-height: 220px; resize: vertical; font-size: 13px; }
+  .recv { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 10px; font-size: 13px; color: var(--muted); }
+  .recv input[type=date] { width: auto; padding: 4px 7px; }
+  textarea#paste { min-height: 150px; max-height: 340px; resize: vertical; font-size: 13px; line-height: 1.45; }
+  .row { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; }
+  .row > div { flex: 1; min-width: 120px; }
+  .check { display: flex; align-items: center; gap: 6px; margin-top: 10px; font-size: 13px; }
+  button { font: inherit; font-size: 13px; padding: 7px 13px; border: 0; border-radius: 6px; cursor: pointer; background: var(--blue); color: #fff; }
+  button:hover { filter: brightness(1.08); }
+  button.light { background: var(--blue-light); color: var(--blue-dark); }
+  button.plain { background: none; color: var(--blue); padding: 4px 6px; }
+  button.danger { background: var(--red-light); color: var(--red); }
+  button.big { font-size: 15px; padding: 10px 22px; font-weight: 600; }
+  button:disabled { opacity: .5; cursor: default; }
+  .drop { margin-top: 8px; border: 2px dashed var(--line); border-radius: 8px; padding: 9px; text-align: center; color: var(--muted); cursor: pointer; }
+  .drop.over { border-color: var(--blue); background: var(--blue-light); color: var(--blue-dark); }
+  .files { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .status { margin-top: 10px; padding: 8px 10px; border-radius: 6px; font-size: 13px; display: none; white-space: pre-wrap; }
+  .status.info { display: block; background: var(--blue-light); color: var(--blue-dark); }
+  .status.good { display: block; background: var(--green-light); color: var(--green); }
+  .status.warn { display: block; background: var(--orange-light); color: #8a4500; }
+  .status.bad { display: block; background: var(--red-light); color: var(--red); }
+  .chip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 4px 3px 10px; border-radius: 14px; font-size: 13px; background: var(--blue-light); color: var(--blue-dark); max-width: 100%; }
+  .chip .x { border: 0; background: none; color: inherit; padding: 0 6px; font-size: 15px; line-height: 1; cursor: pointer; }
+  .chip.file { background: #ede7f6; color: #4527a0; }
+  .chip.add { background: #fff; border: 1px solid var(--line); color: var(--text); padding: 3px 10px; cursor: pointer; }
+  .chip.add:hover { border-color: var(--blue); color: var(--blue); }
+  .chip.group { background: var(--green-light); color: var(--green); border: 1px solid #c8e6c9; cursor: pointer; padding: 3px 10px; }
+  .chip.group:hover { border-color: var(--green); }
+  .chip small { color: var(--muted); }
+  .to-box { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; border: 1px solid var(--line); border-radius: 6px; padding: 6px; min-height: 42px; position: relative; background: #fff; }
+  .to-box:focus-within { outline: 2px solid var(--blue-light); border-color: var(--blue); }
+  .to-box input { border: 0; outline: 0; flex: 1; min-width: 200px; padding: 4px; font: inherit; }
+  .suggest { position: absolute; left: 0; right: 0; top: 100%; margin-top: 4px; background: #fff; border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 6px 18px rgba(0,0,0,.12); z-index: 20; max-height: 260px; overflow: auto; display: none; }
+  .suggest div { padding: 7px 10px; cursor: pointer; display: flex; justify-content: space-between; gap: 10px; }
+  .suggest div.on, .suggest div:hover { background: var(--blue-light); }
+  .suggest .name { color: var(--muted); font-size: 12px; }
+  .line { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 10px; }
+  .line .lbl { font-size: 12px; color: var(--muted); width: 70px; }
+  .from { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 14px; padding-top: 12px; border-top: 1px solid #eef1f5; }
+  .from select { font: inherit; padding: 7px 9px; border: 1px solid var(--line); border-radius: 6px; background: #fff; min-width: 280px; max-width: 100%; }
+  .from .lbl { font-size: 12px; color: var(--muted); width: 70px; }
+  .summary { margin: 8px 0 8px; font-size: 13px; color: var(--muted); }
+  .summary b { color: var(--text); }
+  .actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .hidden { display: none !important; }
+  /* sent confirmation */
+  .sentbox { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(560px, 92vw); background: #fff; border-radius: 14px; padding: 28px 30px 24px; z-index: 61; display: none; text-align: center; box-shadow: 0 18px 60px rgba(0,0,0,.3); border-top: 8px solid var(--green); }
+  .sentbox.review { border-top-color: var(--orange); }
+  .sentbox .tick { width: 72px; height: 72px; border-radius: 50%; background: var(--green); color: #fff; font-size: 42px; line-height: 72px; margin: 0 auto 10px; }
+  .sentbox.review .tick { background: var(--orange); font-size: 34px; }
+  .sentbox h3 { margin: 4px 0 6px; font-size: 24px; color: var(--green); }
+  .sentbox.review h3 { color: #b45300; }
+  .sentbox .what { font-size: 16px; font-weight: 600; margin: 10px 0 4px; }
+  .sentbox .meta { font-size: 13px; color: var(--muted); margin: 3px 0; overflow-wrap: anywhere; }
+  .sentbox .btns { margin-top: 18px; display: flex; gap: 10px; justify-content: center; }
+  .sentbox.ask { border-top-color: var(--orange); text-align: left; }
+  .sentbox.ask h3 { color: #b45300; text-align: center; }
+  .sentbox.ask .btns { flex-wrap: wrap; }
+  .sentcover { position: fixed; inset: 0; background: rgba(15, 30, 50, .45); z-index: 60; display: none; }
+  button.sentdone { background: var(--green); }
+  /* manage panel */
+  .overlay { position: fixed; inset: 0; background: rgba(15, 30, 50, .35); display: none; z-index: 50; }
+  .panel { position: fixed; top: 40px; left: 50%; transform: translateX(-50%); width: min(760px, 94vw); max-height: calc(100vh - 80px); overflow: auto; background: #fff; border-radius: 10px; padding: 18px 22px; z-index: 51; display: none; box-shadow: 0 10px 40px rgba(0,0,0,.25); }
+  .tabs { display: flex; gap: 6px; margin-bottom: 12px; border-bottom: 1px solid var(--line); }
+  .tabs button { background: none; color: var(--muted); border-radius: 0; border-bottom: 3px solid transparent; }
+  .tabs button.on { color: var(--blue); border-bottom-color: var(--blue); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 7px 6px; border-bottom: 1px solid #eef1f5; vertical-align: middle; }
+  th { color: var(--muted); font-weight: 600; font-size: 12px; }
+  td input { padding: 5px 7px; }
+  .gcard { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin-bottom: 10px; }
+  .muted { color: var(--muted); font-size: 12px; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Nimantran <span style="font-weight:400;opacity:.85;font-size:15px">· Meeting Invite</span></h1>
+    <div class="sub">Paste a meeting message, check the details, send it as a calendar invite · <span id="version"></span></div>
+  </div>
+  <div class="spacer"></div>
+  <span class="pill" id="senderPill">Sending: …</span>
+  <button onclick="openPanel('ids')">Email IDs &amp; groups</button>
+  <button onclick="openPanel('settings')">Settings</button>
+</header>
+
+<main>
+  <!-- LEFT: paste, then who it goes to -->
+  <section>
+    <div class="card">
+      <h2><span class="n">1</span>Paste the invite</h2>
+      <textarea id="paste" placeholder="Paste the meeting message here, e.g.&#10;&#10;Meeting with Acme.AI&#10;Wednesday, December 30&#10;12:00pm – 1:00pm&#10;O/o Director"></textarea>
+      <div class="status" id="dupBanner"></div>
+      <div class="status" id="updBanner"></div>
+      <div class="recv">
+        <span>Message received</span>
+        <input type="date" id="received">
+        <button class="light" onclick="setReceived(0)">Today</button>
+        <button class="light" onclick="setReceived(-1)">Yesterday</button>
+        <span id="recvNote"></span>
+      </div>
+      <div class="drop" id="drop">Drop invitation or agenda files here (PDF or Word), or <u>click to choose</u></div>
+      <input type="file" id="fileInput" multiple accept=".pdf,.docx,.txt" class="hidden">
+      <div class="files" id="files"></div>
+      <div class="status" id="readStatus"></div>
+      <div class="line">
+        <button class="light" onclick="readNow(true)">Read again</button>
+        <button class="plain" onclick="clearAll()">Clear everything</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2><span class="n">3</span>Send to</h2>
+      <div class="to-box" id="toBox" onclick="document.getElementById('toInput').focus()">
+        <span id="toChips" style="display:contents"></span>
+        <input type="text" id="toInput" placeholder="Type a name or email ID…" autocomplete="off" spellcheck="false">
+        <div class="suggest" id="suggest"></div>
+      </div>
+      <div class="line" id="groupLine"><span class="lbl">Groups</span></div>
+      <div class="line" id="freqLine"><span class="lbl">Frequent</span></div>
+      <div class="from">
+        <span class="lbl">Send from</span>
+        <select id="fromSel"><option value="">Loading Mail accounts…</option></select>
+        <button class="plain" title="Reload the accounts from Mail" onclick="loadAccounts(true)">↻ Refresh</button>
+      </div>
+      <div id="fromNote" class="muted" style="margin:4px 0 0 78px"></div>
+      <div class="check" style="margin-left:78px"><input type="checkbox" id="review"><label for="review">Open in Mail to check before sending</label></div>
+    </div>
+  </section>
+
+  <!-- RIGHT: details, then send -->
+  <section>
+    <div class="card">
+      <h2><span class="n">2</span>Check the details</h2>
+      <div id="pickMeeting" class="hidden" style="margin-bottom:6px"></div>
+      <label class="f" for="title">Title</label>
+      <input type="text" id="title" data-field="title">
+      <div class="check"><input type="checkbox" id="allDay" data-field="allDay"><label for="allDay">All-day event</label></div>
+      <div class="row">
+        <div><label class="f" for="date">Date</label><input type="date" id="date" data-field="date"></div>
+        <div class="timeField"><label class="f" for="start">Start (IST)</label><input type="time" id="start" data-field="start"></div>
+        <div class="timeField"><label class="f" for="end">End (IST)</label><input type="time" id="end" data-field="end"></div>
+      </div>
+      <div class="row">
+        <div><label class="f" for="venue">Venue</label><input type="text" id="venue" data-field="venue" placeholder="Room, building or address"></div>
+        <div><label class="f" for="organiserName">Organiser name</label><input type="text" id="organiserName" data-field="organiserName"></div>
+      </div>
+      <label class="f" for="link">Online meeting link</label>
+      <input type="url" id="link" data-field="link" placeholder="Teams / Meet / Zoom / NIC VC link">
+      <label class="f" for="participants">Participants</label>
+      <input type="text" id="participants" data-field="participants" placeholder="Names of people attending, separated by commas">
+      <label class="f" for="description">Description</label>
+      <textarea id="description" data-field="description" placeholder="Meeting ID, passcode, agenda or anything else to include in the invite"></textarea>
+
+      <!-- stays pinned to the bottom of the window when the page is taller than the screen -->
+      <div class="sendbar">
+        <div class="summary" id="summary"></div>
+        <div class="actions">
+          <button class="big" id="sendBtn" onclick="send()">Send invite</button>
+          <button class="plain" onclick="downloadIcs()">Download .ics to check</button>
+        </div>
+        <div class="status" id="sendStatus"></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div class="sentcover" id="sentCover"></div>
+<div class="sentbox" id="sentBox" role="alertdialog" aria-labelledby="sentHead">
+  <div class="tick" id="sentTick">✓</div>
+  <h3 id="sentHead">Invite sent</h3>
+  <div class="what" id="sentWhat"></div>
+  <div class="meta" id="sentWhen"></div>
+  <div class="meta" id="sentTo"></div>
+  <div class="meta" id="sentFrom"></div>
+  <div class="btns">
+    <button class="big" id="sentNew" onclick="closeSent(true)">Start a new invite</button>
+    <button class="big light" onclick="closeSent(false)">Close</button>
+  </div>
+</div>
+<div class="sentbox ask" id="askBox" role="alertdialog" aria-labelledby="askHead">
+  <h3 id="askHead">Is this an update?</h3>
+  <div class="meta" id="askText" style="font-size:14px;color:var(--text)"></div>
+  <div class="btns">
+    <button class="big" id="askUpdate">Update that meeting</button>
+    <button class="big light" id="askNew">Send as a new meeting</button>
+    <button class="light" id="askCancel">Cancel</button>
+  </div>
+</div>
+<div class="overlay" id="overlay" onclick="closePanel()"></div>
+<div class="panel" id="panel">
+  <div class="tabs">
+    <button data-tab="ids" onclick="showTab('ids')">Email IDs</button>
+    <button data-tab="groups" onclick="showTab('groups')">Groups</button>
+    <button data-tab="settings" onclick="showTab('settings')">Settings</button>
+    <span style="flex:1"></span>
+    <button class="plain" onclick="closePanel()">Close ✕</button>
+  </div>
+  <div id="tab-ids"></div>
+  <div id="tab-groups" class="hidden"></div>
+  <div id="tab-settings" class="hidden"></div>
+  <div class="status" id="panelStatus"></div>
+</div>
+
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+const EMAIL_RE = /^[^\s@,;<>()"]+@[^\s@,;<>()"]+\.[^\s@,;<>()"]{2,}$/;
+const FIELDS = ['title', 'allDay', 'date', 'start', 'end', 'venue', 'link', 'participants', 'description', 'organiserName'];
+let book = { contacts: [], groups: [], settings: {} };
+let senderName = null;
+let to = [];            // selected recipients
+let files = [];         // { name, mimetype, data }
+let meetings = [];      // results of the last read
+let current = 0;        // which meeting is shown
+let original = '';      // text that goes into the invite notes
+const edited = new Set(); // fields the user changed by hand (not overwritten by a re-read)
+
+// ---------- helpers ----------
+function el(tag, attrs = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === 'class') e.className = v; else if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (v != null) e.setAttribute(k, v);
+  }
+  for (const k of kids) if (k != null) e.append(k.nodeType ? k : document.createTextNode(String(k)));
+  return e;
+}
+function status(id, kind, text) { const s = $(id); s.className = 'status ' + (text ? kind : ''); s.textContent = text || ''; }
+async function api(method, url, body) {
+  const r = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+  if (url === '/api/ics') { if (!r.ok) throw new Error((await r.json()).error); return r; }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || 'Something went wrong (HTTP ' + r.status + ')');
+  return j;
+}
+const contact = (e) => book.contacts.find((c) => c.email === e);
+const label = (e) => { const c = contact(e); return c && c.name ? `${c.name}` : e; };
+function fmtDate(iso) { if (!iso) return ''; const [y, m, d] = iso.split('-'); const wd = new Date(iso + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'short' }); return `${wd} ${d}-${m}-${y}`; }
+
+// ---------- load ----------
+async function loadBook() {
+  const b = await api('GET', '/api/book');
+  book = b; senderName = b.sender;
+  $('version').textContent = 'version ' + b.version;
+  const pill = $('senderPill');
+  pill.textContent = senderName ? 'Sending via ' + senderName : 'Sending: needs a Mac with Mail';
+  pill.className = 'pill ' + (senderName ? 'good' : 'warn');
+  renderGroups(); renderFrequent(); renderTo();
+  if ($('tab-ids').offsetParent) renderIdsTab();
+  if ($('tab-groups').offsetParent) renderGroupsTab();
+}
+
+// ---------- boxes grow with their text (up to their max height) ----------
+function autoGrow(t) { t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight + 2, parseInt(getComputedStyle(t).maxHeight) || 9999) + 'px'; }
+['paste', 'description'].forEach((id) => $(id).addEventListener('input', () => autoGrow($(id))));
+
+// ---------- already sent? ----------
+let alreadySent = [];
+function fmtWhen(iso) { const d = new Date(iso); return d.toLocaleDateString('en-GB').replace(/\//g, '-') + ' at ' + d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }); }
+function showDup(list) {
+  alreadySent = list || [];
+  $('paste').classList.toggle('dup', alreadySent.length > 0);
+  if (!alreadySent.length) return status('dupBanner', '', '');
+  const s = alreadySent[0];
+  status('dupBanner', 'bad', `Already sent on ${fmtWhen(s.at)} to ${s.to}` + (alreadySent.length > 1 ? ` (sent ${alreadySent.length} times)` : '') + '. Sending again will ask you first.');
+}
+
+// ---------- an update of an invite sent earlier? ----------
+function earlierText(e) { return `"${e.title}" (${e.when}), sent on ${fmtWhen(e.at)} to ${e.to}`; }
+function showEarlier(e) {
+  if (!e) return status('updBanner', '', '');
+  status('updBanner', 'warn', `This looks like an update of ${earlierText(e)}. When you send, you can update that meeting instead of adding a second one.`);
+}
+// Three-way question: resolves 'update', 'new' or null (cancel)
+function askUpdate(e) {
+  return new Promise((resolve) => {
+    $('askText').replaceChildren(
+      el('p', {}, 'An invite with the same title was sent earlier at a different time:'),
+      el('p', {}, el('b', {}, earlierText(e))),
+      el('p', {}, el('b', {}, 'Update that meeting'), ': calendars move the meeting to the new date and time. Use this when the meeting was rescheduled.'),
+      el('p', {}, el('b', {}, 'Send as a new meeting'), ': both stay in the calendar. Use this for a separate meeting with the same name.'));
+    const done = (v) => { $('sentCover').style.display = 'none'; $('askBox').style.display = 'none'; resolve(v); };
+    $('askUpdate').onclick = () => done('update');
+    $('askNew').onclick = () => done('new');
+    $('askCancel').onclick = () => done(null);
+    $('sentCover').style.display = 'block'; $('askBox').style.display = 'block';
+    $('askUpdate').focus();
+  });
+}
+
+// ---------- "message received" date ----------
+let receivedSetByUser = false;
+function isoDay(offset) { const d = new Date(Date.now() + offset * 864e5); return d.toLocaleDateString('en-CA'); }
+function setReceived(offset) { $('received').value = isoDay(offset); receivedSetByUser = true; $('recvNote').textContent = ''; readNow(false); }
+$('received').addEventListener('change', () => { receivedSetByUser = true; $('recvNote').textContent = ''; readNow(false); });
+function resetReceived() { $('received').value = isoDay(0); receivedSetByUser = false; $('recvNote').textContent = ''; }
+
+// ---------- reading the invite ----------
+let readTimer = null;
+$('paste').addEventListener('input', () => { clearTimeout(readTimer); readTimer = setTimeout(() => readNow(false), 500); });
+async function readNow(force) {
+  const text = $('paste').value;
+  if (!text.trim() && !files.length) { status('readStatus', '', ''); meetings = []; showDup([]); showEarlier(null); return; }
+  if (force) edited.clear();
+  status('readStatus', 'info', 'Reading…');
+  try {
+    const r = await api('POST', '/api/read', { text, files, received: $('received').value, receivedSetByUser });
+    meetings = r.meetings; current = 0;
+    showDup(r.alreadySent);
+    const rc = meetings[0] && meetings[0].received;
+    if (rc && rc.from === 'whatsapp') { $('received').value = rc.date; $('recvNote').textContent = '(from the WhatsApp timestamp)'; }
+    else if (!receivedSetByUser) { $('received').value = isoDay(0); $('recvNote').textContent = ''; }
+    showMeeting();
+    const errs = r.fileErrors.length ? '\nFiles not read: ' + r.fileErrors.join('; ') : '';
+    const m = meetings[0];
+    if (!m) status('readStatus', 'warn', 'Nothing to read yet.' + errs);
+    else if (m.status === 'ok') status('readStatus', m.warnings.length ? 'warn' : 'good', 'Details filled in on the right. Please check them.' + (m.warnings.length ? '\n• ' + m.warnings.join('\n• ') : '') + errs);
+    else if (m.status === 'change') status('readStatus', 'warn', 'This looks like a reschedule or cancellation. Fill in the new details on the right if you want to send an invite.' + errs);
+    else status('readStatus', 'warn', "Couldn't read everything" + (m.reason ? ` (${m.reason})` : '') + '. Fill in the missing details on the right.' + errs);
+  } catch (e) { status('readStatus', 'bad', e.message); }
+}
+function showMeeting() {
+  const pick = $('pickMeeting');
+  const okOnes = meetings.filter((m) => m.status === 'ok');
+  pick.replaceChildren();
+  if (okOnes.length > 1) {
+    pick.classList.remove('hidden');
+    const sel = el('select', { onchange: (e) => { current = Number(e.target.value); edited.clear(); showMeeting(); } });
+    meetings.forEach((m, i) => { if (m.status === 'ok') { const o = el('option', { value: i }, `${m.title} – ${fmtDate(m.date)}`); if (i === current) o.selected = true; sel.append(o); } });
+    pick.append(el('span', { class: 'muted' }, `Found ${okOnes.length} meetings in this text: `), sel);
+  } else pick.classList.add('hidden');
+  const m = meetings[current] || {};
+  original = m.original || $('paste').value;
+  showEarlier(m.earlier);
+  if (m.status !== 'ok') { refreshSummary(); return; }
+  const vals = { title: m.title, allDay: m.allDay, date: m.date, start: m.start, end: m.end, venue: m.venue, link: m.link, participants: m.participants, description: m.description };
+  for (const [k, v] of Object.entries(vals)) {
+    if (edited.has(k)) continue;
+    const input = $(k);
+    if (input.type === 'checkbox') input.checked = Boolean(v); else input.value = v || '';
+    input.classList.remove('edited');
+  }
+  toggleTimes(); refreshSummary(); autoGrow($('description'));
+}
+for (const f of FIELDS) {
+  $(f).addEventListener('input', () => { edited.add(f); if (f !== 'organiserName') $(f).classList.add('edited'); if (f === 'allDay') toggleTimes(); refreshSummary(); });
+}
+function toggleTimes() { document.querySelectorAll('.timeField').forEach((d) => d.classList.toggle('hidden', $('allDay').checked)); }
+
+// files
+const drop = $('drop');
+drop.addEventListener('click', () => $('fileInput').click());
+// copy the list first: clearing the picker empties it
+$('fileInput').addEventListener('change', (e) => { const picked = [...e.target.files]; e.target.value = ''; addFiles(picked); });
+['dragenter', 'dragover'].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave', 'drop'].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.remove('over'); }));
+drop.addEventListener('drop', (e) => addFiles([...e.dataTransfer.files]));
+async function addFiles(list) {
+  for (const f of list) {
+    if (f.size > 15 * 1024 * 1024) { status('readStatus', 'bad', `${f.name} is larger than 15 MB`); continue; }
+    const data = await new Promise((ok, bad) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = bad; r.readAsDataURL(f); });
+    files.push({ name: f.name, mimetype: f.type, data });
+  }
+  renderFiles(); readNow(false);
+}
+function renderFiles() {
+  $('files').replaceChildren(...files.map((f, i) => el('span', { class: 'chip file' }, '📎 ' + f.name,
+    el('button', { class: 'x', title: 'Remove', onclick: () => { files.splice(i, 1); renderFiles(); readNow(false); } }, '×'))));
+}
+function clearAll() {
+  $('paste').value = ''; files = []; meetings = []; edited.clear(); renderFiles(); resetReceived(); showDup([]); showEarlier(null); autoGrow($('paste'));
+  for (const f of FIELDS) { if (f === 'organiserName') continue; const i = $(f); if (i.type === 'checkbox') i.checked = false; else i.value = ''; i.classList.remove('edited'); }
+  toggleTimes(); status('readStatus', '', ''); status('sendStatus', '', ''); $('pickMeeting').classList.add('hidden');
+  setDefaultTo(); refreshSummary(); $('paste').focus();
+}
+
+// ---------- recipients ----------
+function setDefaultTo() { const g = book.groups.find((x) => x.id === 'my-ids'); to = g ? [...g.members] : []; renderTo(); }
+function addTo(email) {
+  const e = String(email).trim().toLowerCase().replace(/^mailto:/, '').replace(/[<>]/g, '');
+  if (!e) return true;
+  if (!EMAIL_RE.test(e)) { status('sendStatus', 'bad', `"${email}" is not a valid email ID`); return false; }
+  if (!to.includes(e)) to.push(e);
+  status('sendStatus', '', ''); renderTo(); return true;
+}
+function removeTo(e) { to = to.filter((x) => x !== e); renderTo(); }
+function renderTo() {
+  $('toChips').replaceChildren(...to.map((e) => el('span', { class: 'chip', title: e },
+    contact(e) && contact(e).name ? el('span', {}, contact(e).name, ' ', el('small', {}, e)) : e,
+    el('button', { class: 'x', title: 'Remove', onclick: (ev) => { ev.stopPropagation(); removeTo(e); } }, '×'))));
+  renderFrequent(); renderGroups(); refreshSummary();
+}
+function ranked() { return [...book.contacts].sort((a, b) => (b.count - a.count) || String(b.lastUsed || '').localeCompare(String(a.lastUsed || '')) || a.email.localeCompare(b.email)); }
+function renderFrequent() {
+  const line = $('freqLine'); const lbl = line.firstElementChild; line.replaceChildren(lbl);
+  const top = ranked().filter((c) => !to.includes(c.email)).slice(0, 8);
+  if (!top.length) line.append(el('span', { class: 'muted' }, book.contacts.length ? 'All saved IDs are already added' : 'IDs you send to will appear here'));
+  top.forEach((c) => line.append(el('span', { class: 'chip add', title: c.count ? `Used ${c.count} time(s)` : 'Saved ID', onclick: () => addTo(c.email) }, '+ ' + (c.name || c.email))));
+}
+function renderGroups() {
+  const line = $('groupLine'); const lbl = line.firstElementChild; line.replaceChildren(lbl);
+  book.groups.forEach((g) => line.append(el('span', { class: 'chip group', title: g.members.join(', ') || 'Empty group', onclick: () => { g.members.forEach(addTo); if (!g.members.length) openPanel('groups'); } }, `+ ${g.name} (${g.members.length})`)));
+  line.append(el('button', { class: 'plain', onclick: () => openPanel('groups') }, 'Edit groups'));
+}
+
+// autocomplete
+let sugg = [], suggOn = -1;
+const toInput = $('toInput');
+toInput.addEventListener('input', () => {
+  const v = toInput.value;
+  if (/[,;\s]/.test(v)) { // pasted or typed separators: add each complete ID
+    const parts = v.split(/[,;\s]+/); const last = parts.pop();
+    parts.forEach((p) => addTo(p)); toInput.value = last;
+  }
+  suggestFor(toInput.value);
+});
+toInput.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowDown') { e.preventDefault(); moveSugg(1); }
+  else if (e.key === 'ArrowUp') { e.preventDefault(); moveSugg(-1); }
+  else if (e.key === 'Enter' || e.key === 'Tab') {
+    if (suggOn >= 0 && sugg[suggOn]) { e.preventDefault(); pickSugg(suggOn); }
+    else if (toInput.value.trim()) { e.preventDefault(); if (addTo(toInput.value)) { toInput.value = ''; hideSugg(); } }
+  } else if (e.key === 'Escape') hideSugg();
+  else if (e.key === 'Backspace' && !toInput.value && to.length) removeTo(to[to.length - 1]);
+});
+toInput.addEventListener('blur', () => setTimeout(() => { if (toInput.value.trim() && EMAIL_RE.test(toInput.value.trim())) { addTo(toInput.value); toInput.value = ''; } hideSugg(); }, 150));
+toInput.addEventListener('focus', () => suggestFor(toInput.value));
+function suggestFor(q) {
+  q = q.trim().toLowerCase();
+  const box = $('suggest');
+  sugg = ranked().filter((c) => !to.includes(c.email) && (!q || c.email.includes(q) || (c.name || '').toLowerCase().includes(q))).slice(0, 8).map((c) => ({ email: c.email, name: c.name, count: c.count }));
+  if (q && EMAIL_RE.test(q) && !contact(q) && !to.includes(q)) sugg.push({ email: q, isNew: true });
+  if (!sugg.length) return hideSugg();
+  suggOn = q ? 0 : -1;
+  box.replaceChildren(...sugg.map((s, i) => el('div', { class: i === suggOn ? 'on' : '', onmousedown: (e) => { e.preventDefault(); pickSugg(i); } },
+    el('span', {}, s.isNew ? `Add new: ${s.email}` : s.email, s.name ? el('span', { class: 'name' }, '  ' + s.name) : null),
+    el('span', { class: 'name' }, s.isNew ? 'press Enter' : (s.count ? `used ${s.count}×` : '')))));
+  box.style.display = 'block';
+}
+function moveSugg(d) { if (!sugg.length) return; suggOn = (suggOn + d + sugg.length) % sugg.length; [...$('suggest').children].forEach((c, i) => c.classList.toggle('on', i === suggOn)); }
+function pickSugg(i) { addTo(sugg[i].email); toInput.value = ''; suggestFor(''); toInput.focus(); }
+function hideSugg() { $('suggest').style.display = 'none'; sugg = []; suggOn = -1; }
+
+// ---------- Mail accounts ----------
+async function loadAccounts(fresh) {
+  const sel = $('fromSel'); const note = $('fromNote');
+  sel.replaceChildren(el('option', { value: '' }, 'Asking Mail for its accounts…')); sel.disabled = true;
+  note.style.color = ''; note.textContent = 'If macOS asks whether "Nimantran" may control "Mail", click OK.';
+  try {
+    const r = await api('GET', '/api/accounts' + (fresh ? '?fresh=1' : ''));
+    sel.replaceChildren();
+    if (!r.accounts.length) {
+      sel.append(el('option', { value: '' }, 'No accounts found'));
+      note.style.color = 'var(--red)';
+      note.textContent = (r.error || 'Mail returned no accounts.') + ' Then click ↻ Refresh.';
+      return;
+    }
+    note.textContent = '';
+    sel.disabled = false;
+    r.accounts.forEach((a) => sel.append(el('option', { value: a.email }, a.fullName ? `${a.fullName} <${a.email}>  ·  ${a.account}` : `${a.email}  ·  ${a.account}`)));
+    const want = book.settings.sendFrom;
+    if (want && r.accounts.some((a) => a.email === want)) sel.value = want;
+    if (fresh) status('sendStatus', 'good', `Found ${r.accounts.length} account(s) in Mail.`);
+  } catch (e) { status('sendStatus', 'bad', e.message); }
+}
+$('review').addEventListener('change', () => refreshSummary());
+
+// ---------- "sent" confirmation that cannot be missed ----------
+let sentSnapshot = null; // what was sent; the button shows "Sent ✓" until something changes
+let sentReview = false;
+const snapshot = () => { const { original: _ignored, ...m } = meetingNow(); return JSON.stringify([m, to, $('fromSel').value]); };
+function showSent(review, m, recipients, from, updated) {
+  const box = $('sentBox');
+  box.classList.toggle('review', review);
+  $('sentTick').textContent = review ? '✉' : '✓';
+  $('sentHead').textContent = review ? 'Opened in Mail — press Send there' : (updated ? 'Update sent' : 'Invite sent');
+  $('sentWhat').textContent = m.title || 'Untitled meeting';
+  $('sentWhen').textContent = m.date ? fmtDate(m.date) + (m.allDay ? ', all day' : `, ${m.start}–${m.end} IST`) : '';
+  $('sentTo').textContent = (review ? 'To: ' : 'Sent to: ') + recipients.join(', ');
+  $('sentFrom').textContent = from ? 'From: ' + from : '';
+  $('sentCover').style.display = 'block'; box.style.display = 'block';
+  $('sentNew').focus();
+  document.title = (review ? '✉ Check Mail – ' : '✓ Sent – ') + 'Nimantran';
+}
+function closeSent(startNew) {
+  $('sentCover').style.display = 'none'; $('sentBox').style.display = 'none';
+  document.title = 'Nimantran – Meeting Invite';
+  if (startNew) clearAll();
+}
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('sentBox').style.display === 'block') closeSent(false); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('askBox').style.display === 'block') $('askCancel').click(); });
+
+// ---------- summary + send ----------
+function meetingNow() {
+  return { title: $('title').value, allDay: $('allDay').checked, date: $('date').value, start: $('start').value, end: $('end').value,
+    venue: $('venue').value, link: $('link').value, participants: $('participants').value, description: $('description').value, organiserName: $('organiserName').value, original };
+}
+function refreshSummary() {
+  const m = meetingNow();
+  const when = m.date ? fmtDate(m.date) + (m.allDay ? ', all day' : (m.start ? `, ${m.start}${m.end ? '–' + m.end : ''} IST` : '')) : 'no date yet';
+  $('summary').replaceChildren(el('b', {}, m.title || 'Untitled meeting'), ` · ${when} · to ${to.length} email ID${to.length === 1 ? '' : 's'}`);
+  const btn = $('sendBtn');
+  const done = sentSnapshot && sentSnapshot === snapshot();
+  btn.classList.toggle('sentdone', Boolean(done));
+  btn.textContent = done ? (sentReview ? 'Opened in Mail ✓' : 'Sent ✓') : ($('review').checked ? 'Open in Mail' : 'Send invite');
+  if (!done && sentSnapshot) { sentSnapshot = null; document.title = 'Nimantran – Meeting Invite'; }
+}
+async function send() {
+  if (toInput.value.trim() && !addTo(toInput.value)) return; toInput.value = '';
+  const btn = $('sendBtn'); btn.disabled = true;
+  status('sendStatus', 'info', $('review').checked ? 'Opening in Mail…' : 'Sending through Mail…');
+  try {
+    const body = { meeting: meetingNow(), to, from: $('fromSel').value, review: $('review').checked, pasted: $('paste').value, fileNames: files.map((f) => f.name) };
+    let r = await api('POST', '/api/send', body);
+    if (r.duplicate) {
+      const b = r.before[0];
+      if (!confirm(`This invite was already sent on ${fmtWhen(b.at)} to ${b.to}.\n\nSend it again?`)) { status('sendStatus', 'warn', 'Not sent again.'); btn.disabled = false; return; }
+      body.confirmResend = true;
+      r = await api('POST', '/api/send', body);
+    }
+    if (r.possibleUpdate) {
+      const choice = await askUpdate(r.possibleUpdate);
+      if (!choice) { status('sendStatus', 'warn', 'Not sent.'); btn.disabled = false; return; }
+      body.updateChoice = choice;
+      r = await api('POST', '/api/send', body);
+    }
+    status('sendStatus', r.sent && !r.review ? 'good' : 'warn', r.message);
+    if (r.sent) {
+      const sentTo = [...to], m = meetingNow(), from = $('fromSel').value;
+      sentReview = Boolean(r.review); sentSnapshot = snapshot(); refreshSummary();
+      showSent(Boolean(r.review), m, sentTo, from, Boolean(r.updated));
+      book.settings.sendFrom = from; loadBook(); readNow(false);
+    }
+  } catch (e) { status('sendStatus', 'bad', e.message); }
+  btn.disabled = false;
+}
+async function downloadIcs() {
+  try {
+    const r = await api('POST', '/api/ics', { meeting: meetingNow(), to, from: $('fromSel').value });
+    const blob = await r.blob();
+    const name = (/filename="([^"]+)"/.exec(r.headers.get('Content-Disposition') || '') || [])[1] || 'invite.ics';
+    const a = el('a', { href: URL.createObjectURL(blob), download: name }); document.body.append(a); a.click(); a.remove();
+  } catch (e) { status('sendStatus', 'bad', e.message); }
+}
+
+// ---------- manage panel ----------
+function openPanel(tab) { $('overlay').style.display = 'block'; $('panel').style.display = 'block'; showTab(tab); }
+function closePanel() { $('overlay').style.display = 'none'; $('panel').style.display = 'none'; status('panelStatus', '', ''); }
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('panel').style.display === 'block') closePanel(); });
+function showTab(t) {
+  document.querySelectorAll('.tabs [data-tab]').forEach((b) => b.classList.toggle('on', b.dataset.tab === t));
+  ['ids', 'groups', 'settings'].forEach((x) => $('tab-' + x).classList.toggle('hidden', x !== t));
+  ({ ids: renderIdsTab, groups: renderGroupsTab, settings: renderSettingsTab })[t]();
+}
+async function act(fn, okMsg) { try { await fn(); status('panelStatus', 'good', okMsg); await loadBook(); } catch (e) { status('panelStatus', 'bad', e.message); } }
+
+function renderIdsTab() {
+  const newE = el('input', { type: 'email', placeholder: 'name@example.gov.in' });
+  const newN = el('input', { type: 'text', placeholder: 'Name (optional)' });
+  const add = () => act(async () => { await api('POST', '/api/contacts', { email: newE.value, name: newN.value }); }, 'Email ID added.');
+  newE.addEventListener('keydown', (e) => { if (e.key === 'Enter') add(); });
+  const rows = ranked().map((c) => {
+    const eI = el('input', { type: 'email', value: c.email });
+    const nI = el('input', { type: 'text', value: c.name || '', placeholder: 'Name' });
+    const save = () => act(() => api('PUT', '/api/contacts/' + encodeURIComponent(c.email), { email: eI.value, name: nI.value }), 'Saved.');
+    [eI, nI].forEach((i) => i.addEventListener('keydown', (e) => { if (e.key === 'Enter') save(); }));
+    return el('tr', {}, el('td', {}, eI), el('td', {}, nI), el('td', {}, String(c.count)),
+      el('td', {}, el('button', { class: 'light', onclick: save }, 'Save'), ' ',
+        el('button', { class: 'danger', onclick: () => { if (confirm(`Delete ${c.email}? It is also removed from all groups.`)) act(async () => { await api('DELETE', '/api/contacts/' + encodeURIComponent(c.email)); removeTo(c.email); }, 'Deleted.'); } }, 'Delete')));
+  });
+  $('tab-ids').replaceChildren(
+    el('p', { class: 'muted' }, 'IDs you send invites to are saved here automatically. Edit a row and press Save (or Enter).'),
+    el('table', {}, el('thead', {}, el('tr', {}, el('th', {}, 'Email ID'), el('th', {}, 'Name'), el('th', {}, 'Invites sent'), el('th', {}, ''))),
+      el('tbody', {}, ...rows, el('tr', {}, el('td', {}, newE), el('td', {}, newN), el('td', {}, ''), el('td', {}, el('button', { onclick: add }, 'Add'))))));
+}
+
+function renderGroupsTab() {
+  const cards = book.groups.map((g) => groupCard(g));
+  cards.push(groupCard(null));
+  const dl = el('datalist', { id: 'allIds' }, ...ranked().map((c) => el('option', { value: c.email }, c.name || '')));
+  $('tab-groups').replaceChildren(el('p', { class: 'muted' }, '"My IDs" is ticked automatically when the page opens. Click a group on the main page to add all its members at once.'), dl, ...cards);
+}
+function groupCard(g) {
+  const members = g ? [...g.members] : [];
+  const name = el('input', { type: 'text', value: g ? g.name : '', placeholder: 'New group name, e.g. My team' });
+  const chips = el('div', { class: 'files' });
+  const input = el('input', { type: 'email', placeholder: 'Add an email ID and press Enter', list: 'allIds' });
+  const draw = () => chips.replaceChildren(...members.map((m, i) => el('span', { class: 'chip' }, label(m) === m ? m : `${label(m)} (${m})`, el('button', { class: 'x', onclick: () => { members.splice(i, 1); draw(); } }, '×'))));
+  const addM = () => { const v = input.value.trim().toLowerCase(); if (!v) return; if (!EMAIL_RE.test(v)) return status('panelStatus', 'bad', `"${v}" is not a valid email ID`); if (!members.includes(v)) members.push(v); input.value = ''; draw(); };
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); addM(); } });
+  draw();
+  const save = () => { addM(); act(() => (g ? api('PUT', '/api/groups/' + g.id, { name: name.value, members }) : api('POST', '/api/groups', { name: name.value, members })), g ? 'Group saved.' : 'Group created.'); };
+  return el('div', { class: 'gcard' },
+    el('div', { class: 'row' }, el('div', {}, g && g.builtIn ? el('b', {}, g.name) : name),
+      el('div', { style: 'flex:0 0 auto' }, el('button', { onclick: save }, g ? 'Save' : 'Create group'), ' ',
+        g && !g.builtIn ? el('button', { class: 'danger', onclick: () => { if (confirm(`Delete the group "${g.name}"? The email IDs stay saved.`)) act(() => api('DELETE', '/api/groups/' + g.id), 'Group deleted.'); } }, 'Delete') : null)),
+    chips, el('div', { style: 'margin-top:6px' }, input));
+}
+
+function renderSettingsTab() {
+  const n = el('input', { type: 'text', value: book.settings.organiserName || '', placeholder: 'e.g. Your Name' });
+
+  $('tab-settings').replaceChildren(
+    el('label', { class: 'f' }, 'Organiser name (pre-filled on every invite)'), n,
+    el('p', { class: 'muted' }, 'The organiser email is the account chosen in "Send from". Accounts come from the Mail app on this Mac: add or remove them in Mail → Settings → Accounts, then click ↻ Refresh.'),
+    el('button', { onclick: () => act(async () => { await api('PUT', '/api/settings', { organiserName: n.value }); if (!edited.has('organiserName')) $('organiserName').value = n.value; }, 'Settings saved.') }, 'Save settings'));
+}
+
+// ---------- start ----------
+(async () => {
+  try {
+    await loadBook();
+    $('organiserName').value = book.settings.organiserName || '';
+    setDefaultTo(); toggleTimes(); refreshSummary(); resetReceived(); $('paste').focus();
+    $('review').checked = Boolean(book.settings.reviewInMail); $('review').dispatchEvent(new Event('change'));
+    if (senderName) loadAccounts(false); else { $('fromSel').replaceChildren(el('option', { value: '' }, 'Mail is available only on a Mac')); $('fromSel').disabled = true; }
+  } catch (e) { status('readStatus', 'bad', 'Could not reach the utility. Is it running? ' + e.message); }
+})();
+</script>
+</body>
+</html>

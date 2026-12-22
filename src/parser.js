@@ -1,0 +1,515 @@
+'use strict';
+/**
+ * Rule-based parser for meeting invites shared on WhatsApp.
+ * Runs fully on the laptop: no message text is sent anywhere.
+ *
+ * parse(text, { ref }) returns:
+ *   { status: 'ok', title, start, end, location, link, attendees, warnings }
+ *   { status: 'incomplete', reason }  -> looks like an invite but date/time unreadable
+ *   { status: 'change', reason }      -> looks like a reschedule / cancellation
+ *   { status: 'none' }                -> not an invite
+ * All times are India Standard Time (IST, UTC+05:30).
+ */
+
+const IST_OFFSET_MIN = 330;
+const MONTHS = { jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11 };
+const MONTH_RE = '(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)';
+const WEEKDAY_RE = /\b(sunday|monday|tuesday|wednesday|thursday|friday|saturday|sun|mon|tue|tues|wed|thu|thur|thurs|fri|sat)\b\.?/gi;
+const WEEKDAY_INDEX = { sun: 0, mon: 1, tue: 2, wed: 3, thu: 4, fri: 5, sat: 6 };
+
+const INVITE_WORDS = /\b(meeting|meet|vc|video ?conference|call|discussion|review|join|invite|scheduled|venue|session|presentation|demo|workshop|standup|stand-up|briefing)\b/i;
+const CHANGE_WORDS = /\b(postponed|preponed|rescheduled|re-scheduled|cancel+ed|cancel+ation|deferred|stands cancel+ed|shifted to|changed to|revised time|new time)\b/i;
+const GREETING_RE = /^((dear|respected|hi|hello|greetings|good (morning|afternoon|evening))\b.{0,30}|(sir|madam|ma'am|all|team|sir\s*\/\s*madam)[\s,!.]*|(regards|thanks|thank you|warm regards|best regards|with regards)[\s,!.]*)$/i;
+const TITLE_WORDS = new RegExp(INVITE_WORDS.source.slice(0, -3) + '|invitation|invited|address|lecture|talk|seminar|webinar|conference|summit|conclave|event|launch|inaugura\\w*|consultation|hearing)\\b', 'i');
+const LABEL_RE = /\b(time|timing|timings|date|day|when|schedule|from|to|at|on|dated|hrs|hours|ist|join|joining|link|meeting link|teams link|vc link|click here|here|onwards)\b/gi;
+const LOCATION_RE = /\b(room|floor|bhawan|bhavan|building|bldg|road|marg|o\/o|office|hall|conference|chamber|block|wing|tower|sector|complex|nirman|kartavya|niketan|lodhi|cgo|new delhi|delhi|gate|cabin|auditorium|campus|iit|iim|iisc|university|institute|hotel|mandapam|centre|center|bhawan|sadan|bhavan|parliament|secretariat|ncr|noida|gurugram|bengaluru|mumbai|hyderabad|chennai|kolkata|pune)\b/i;
+const HONORIFIC_RE = /\b(ms|mr|mrs|dr|shri|smt|prof|sh)\.?\s+[a-z]/gi;
+
+// ---------- IST date helpers ----------
+function istParts(date) {
+  const t = new Date(date.getTime() + IST_OFFSET_MIN * 60000);
+  return { y: t.getUTCFullYear(), m: t.getUTCMonth(), d: t.getUTCDate() };
+}
+function istToDate(y, m, d, h, mi) {
+  return new Date(Date.UTC(y, m, d, h, mi) - IST_OFFSET_MIN * 60000);
+}
+function weekdayOf(y, m, d) { return new Date(Date.UTC(y, m, d)).getUTCDay(); }
+function validDate(y, m, d) {
+  if (m < 0 || m > 11 || d < 1 || d > 31) return false;
+  const t = new Date(Date.UTC(y, m, d));
+  return t.getUTCMonth() === m && t.getUTCDate() === d;
+}
+
+// ---------- text clean-up ----------
+function normalise(text) {
+  return String(text || '')
+    .replace(/\r/g, '')
+    .replace(/[\u2010-\u2015\u2212]/g, '-')          // en/em dashes -> hyphen
+    .replace(/[\u00a0\u202f\u2009\u2007\u200b]/g, ' ') // odd spaces (WhatsApp/Google copy)
+    .replace(/[\u200e\u200f]/g, '');
+}
+const URL_RE = /https?:\/\/[^\s<>"']+/gi;
+
+function stripFormatting(s) {
+  // WhatsApp bold/italic/strike markers (URLs already removed, so underscores are safe to drop)
+  return s.replace(/[*_~]/g, '');
+}
+
+// ---------- date finding ----------
+function findDate(text, ref) {
+  const found = [];
+  const reA = new RegExp(`\\b(\\d{1,2})(?:st|nd|rd|th)?(?:\\s+of)?[\\s\\-]*${MONTH_RE}\\b\\.?(?:[,\\s\\-]*(\\d{4}|'\\d{2})(?![:.]\\d))?`, 'gi');
+  const reB = new RegExp(`\\b${MONTH_RE}\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?\\b(?!\\s*[:.]\\d)(?:,?\\s*(\\d{4})(?![:.]\\d))?`, 'gi');
+  const reC = /\b(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4}|\d{2})\b/g;
+  const reD = /\b(day after tomorrow|tomorrow|today)\b/gi;
+  const year = (s) => (s ? (s.startsWith("'") ? 2000 + Number(s.slice(1)) : (s.length === 2 ? 2000 + Number(s) : Number(s))) : null);
+  let m;
+  while ((m = reA.exec(text))) {
+    const mon = MONTHS[m[2].slice(0, 3).toLowerCase()];
+    found.push({ index: m.index, length: m[0].length, d: Number(m[1]), m: mon, y: year(m[3]) });
+  }
+  while ((m = reB.exec(text))) {
+    const mon = MONTHS[m[1].slice(0, 3).toLowerCase()];
+    found.push({ index: m.index, length: m[0].length, d: Number(m[2]), m: mon, y: year(m[3]) });
+  }
+  while ((m = reC.exec(text))) {
+    // Indian convention: DD-MM-YYYY
+    found.push({ index: m.index, length: m[0].length, d: Number(m[1]), m: Number(m[2]) - 1, y: year(m[3]) });
+  }
+  while ((m = reD.exec(text))) {
+    const add = { 'today': 0, 'tomorrow': 1, 'day after tomorrow': 2 }[m[1].toLowerCase()];
+    const base = new Date(Date.UTC(ref.y, ref.m, ref.d + add));
+    found.push({ index: m.index, length: m[0].length, d: base.getUTCDate(), m: base.getUTCMonth(), y: base.getUTCFullYear(), relative: true, word: m[1].toLowerCase() });
+  }
+  const valid = found
+    .filter((f) => f.m >= 0 && f.m <= 11 && f.d >= 1 && f.d <= 31 && (f.y == null || validDate(f.y, f.m, f.d)))
+    .sort((a, b) => a.index - b.index);
+  // a written date ("Date: 22/12/2026", "24 December") wins over "today" / "tomorrow"
+  const written = valid.filter((f) => !f.relative);
+  const relative = valid.filter((f) => f.relative);
+  return { first: written[0] || relative[0] || null, all: valid, relative };
+}
+
+function findWeekday(text) {
+  const re = new RegExp(WEEKDAY_RE.source, 'gi');
+  const m = re.exec(text);
+  return m ? WEEKDAY_INDEX[m[1].slice(0, 3).toLowerCase()] : null;
+}
+
+function resolveYear(m, d, weekday, ref) {
+  const refDay = Date.UTC(ref.y, ref.m, ref.d);
+  const cands = [ref.y - 1, ref.y, ref.y + 1].filter((y) => validDate(y, m, d));
+  const dist = (y) => Math.abs(Date.UTC(y, m, d) - refDay);
+  if (weekday != null) {
+    const match = cands.filter((y) => weekdayOf(y, m, d) === weekday).sort((a, b) => dist(a) - dist(b));
+    if (match.length) return match[0];
+  }
+  // No weekday to go by: take the upcoming date, allowing up to 7 days in the past.
+  for (const y of [ref.y, ref.y + 1]) {
+    if (validDate(y, m, d) && Date.UTC(y, m, d) >= refDay - 7 * 864e5) return y;
+  }
+  return ref.y;
+}
+
+// ---------- time finding ----------
+const MER = '(a\\.?\\s?m\\.?|p\\.?\\s?m\\.?|hrs?\\.?|hours)';
+const TOKEN = `(\\d{1,2})(?:[:.](\\d{2}))?\\s*${MER}?(?![a-z])`;
+const RANGE_RE = new RegExp(`(?<![\\d:.])${TOKEN}\\s*(?:-|to|till|until)\\s*${TOKEN}(?![\\d])`, 'gi');
+const SINGLE_RE = new RegExp(`(?<![\\d:.])(\\d{1,2})(?:([:.])(\\d{2}))?\\s*${MER}?(?![a-z\\d])`, 'gi');
+
+function merOf(s) {
+  if (!s) return null;
+  const c = s.toLowerCase().replace(/[.\s]/g, '');
+  if (c === 'am') return 'am';
+  if (c === 'pm') return 'pm';
+  return '24';
+}
+function to24(h, mer) {
+  if (mer === 'am') return h === 12 ? 0 : h;
+  if (mer === 'pm') return h === 12 ? 12 : h + 12;
+  return h;
+}
+function guessHour(h) { // no am/pm given: assume office hours
+  if (h >= 13) return h;
+  if (h >= 8 && h <= 11) return h;
+  if (h === 12) return 12;
+  return h + 12; // 1-7 -> afternoon/evening
+}
+function tokenOk(t) {
+  if (t.mi > 59) return false;
+  if ((t.mer === 'am' || t.mer === 'pm') && (t.h < 1 || t.h > 12)) return false;
+  return t.h <= 23;
+}
+
+function resolveRange(s, e) {
+  let sm = s.mer, em = e.mer;
+  if (s.h > 12) sm = '24';
+  if (e.h > 12) em = '24';
+  const min = (t, mer) => to24(t.h, mer) * 60 + t.mi;
+  let start, end;
+  if (!sm && em) {
+    sm = em === '24' ? '24' : em;
+    if (sm !== '24' && min(s, sm) >= min(e, em)) sm = em === 'pm' ? 'am' : 'pm';
+  } else if (sm && !em) {
+    em = sm === '24' ? '24' : sm;
+    if (em !== '24' && min(e, em) <= min(s, sm)) em = sm === 'am' ? 'pm' : 'am';
+  }
+  if (sm && em) {
+    start = min(s, sm); end = min(e, em);
+  } else {
+    start = guessHour(s.h) * 60 + s.mi;
+    end = guessHour(e.h) * 60 + e.mi;
+    if (end <= start) end += 720;
+  }
+  if (end <= start) end = start + 60;
+  return { start, end };
+}
+
+function findTime(text) {
+  const text2 = text.replace(/\b([01]\d|2[0-3])([0-5]\d)\s*(hrs?|hours)\b/gi, '$1:$2 $3');
+  let m;
+  const ranges = [];
+  RANGE_RE.lastIndex = 0;
+  while ((m = RANGE_RE.exec(text2))) {
+    const s = { h: Number(m[1]), mi: Number(m[2] || 0), mer: merOf(m[3]), hasMin: m[2] != null };
+    const e = { h: Number(m[4]), mi: Number(m[5] || 0), mer: merOf(m[6]), hasMin: m[5] != null };
+    if (!(s.hasMin || s.mer || e.hasMin || e.mer)) continue;
+    if (!tokenOk(s) || !tokenOk(e)) continue;
+    const r = resolveRange(s, e);
+    if (r.end > 24 * 60) continue;
+    ranges.push(r);
+  }
+  if (ranges.length >= 3) {
+    // an agenda: the event runs from the first session to the last
+    return { start: Math.min(...ranges.map((r) => r.start)), end: Math.max(...ranges.map((r) => r.end)), explicitEnd: true, agenda: true };
+  }
+  if (ranges.length) return { ...ranges[0], explicitEnd: true };
+  SINGLE_RE.lastIndex = 0;
+  while ((m = SINGLE_RE.exec(text2))) {
+    const t = { h: Number(m[1]), mi: Number(m[3] || 0), mer: merOf(m[4]), colon: m[2] === ':' };
+    if (!(t.mer || t.colon)) continue; // a bare number is not a time
+    if (!tokenOk(t)) continue;
+    const h = t.mer ? to24(t.h, t.mer) : guessHour(t.h);
+    const start = h * 60 + t.mi;
+    return { start, end: start + 60, explicitEnd: false };
+  }
+  return null;
+}
+
+// ---------- line classification ----------
+function removeDateTime(line) {
+  let s = line;
+  const { all } = findDate(s, { y: 2000, m: 0, d: 1 });
+  for (const f of all.sort((a, b) => b.index - a.index)) s = s.slice(0, f.index) + ' ' + s.slice(f.index + f.length);
+  s = s.replace(/\b([01]\d|2[0-3])([0-5]\d)\s*(hrs?|hours)\b/gi, ' ');
+  s = s.replace(new RegExp(RANGE_RE.source, 'gi'), (x, ...g) => ((g[1] || g[2] || g[4] || g[5]) ? ' ' : x));
+  s = s.replace(new RegExp(SINGLE_RE.source, 'gi'), (x, h, sep, mi, mer) => ((mer || sep === ':') ? ' ' : x));
+  s = s.replace(new RegExp(WEEKDAY_RE.source, 'gi'), ' ');
+  return s;
+}
+function meaningfulRest(s) {
+  return s.replace(LABEL_RE, ' ').replace(/[^a-z0-9]+/gi, ' ').trim();
+}
+function cleanTitle(s) {
+  let t = s.replace(/^\s*((fwd?|fw|re)\s*:\s*)+/i, '').replace(/[\s\-–]+(reg|regarding)\.?\s*$/i, '');
+  // drop connectors left behind once the date/time was removed ("on 22/12 at 3 pm in" -> "in")
+  for (let i = 0; i < 3; i++) t = t.replace(/\b(on|at|from|dated|by|between|and)\s+(?=(on|at|from|dated|by|between|and|in)\b)/gi, '');
+  return t
+    .replace(/^\s*(subject|sub|title|agenda|meeting invite|invitation)\s*[:\-]\s*/i, '')
+    .replace(/\s+(on|at|from|dated|scheduled)\s*[,\-:]?\s*$/i, '')
+    .replace(/[\s,\-:|]+$/g, '')
+    .replace(/^[\s,\-:|]+/g, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
+
+function platformOf(url) {
+  if (!url) return null;
+  if (/teams\.microsoft\.com|teams\.live\.com/i.test(url)) return 'Microsoft Teams';
+  if (/meet\.google\.com/i.test(url)) return 'Google Meet';
+  if (/zoom\.us/i.test(url)) return 'Zoom';
+  if (/webex\.com/i.test(url)) return 'Webex';
+  if (/vc\.gov\.in|bharatvc|vidyo/i.test(url)) return 'NIC VC';
+  return null; // registration forms, mail print links etc. are not meeting links
+}
+
+// Lines that belong to an email's header block (sender, recipients, sent time, page markers).
+function isHeaderLine(l) {
+  return /^(from|to|cc|bcc|sent|reply-to)\s*:/i.test(l)
+    || /[\w.+-]+@[\w-]+\.[\w.-]+/.test(l)                  // contains an email address
+    || /\b\d{1,2}:\d{2}:\d{2}\b/.test(l)                   // sent time with seconds
+    || /(\bGMT\b|\bUTC\b|[+-]0530\b|\bIST\s*\(UTC)/i.test(l)  // timezone stamp
+    || /^-+\s*(\d+\s+of\s+\d+|forwarded message|original message)\s*-+$/i.test(l)
+    || /^page\s+\d+(\s+of\s+\d+)?$/i.test(l)
+    || /^on .{5,80} wrote:$/i.test(l);
+}
+
+// rows of an agenda table ("Keynote Address by ...", "Vote of Thanks followed by High Tea")
+const AGENDA_ROW_RE = /\b(address by|remarks|welcome|session|keynote|vote of thanks|tea|lunch|break|panel|presentation by|moderator|speaker|inaugural|valedictory|q&a)\b/i;
+
+// "Meeting ID: …", "Passcode: …", "Date: …" are details, never the title or the venue
+const DETAIL_LABEL_RE = /^\s*(meeting\s*(id|link|no\.?|number|password|passcode|code)|webinar\s*id|conference\s*id|passcode|password|pass\s*code|pin|access\s*code|dial[\s-]*in|join(ing)?(\s*link)?|link|url|date|time|timing|day|when|duration|agenda|venue|location|place|address|participants|attendees|members|contact|phone|mobile|tel|note|ref(erence)?)\b[^:\n]{0,12}[:\-–]/i;
+
+// Turn a sentence into a short title: "…set up for tomorrow with Anand from Example Systems to discuss…"
+// -> "Meeting with Anand from Example Systems"
+function titleFromProse(l) {
+  const s = l.replace(/^(sir|madam|ma'am|dear\s+\w+)[\s,]+/i, '');
+  const W = "[A-Z][\\w.'&-]*";
+  const withRe = new RegExp(`\\bwith\\s+((?:(?:Mr|Ms|Mrs|Dr|Shri|Smt|Prof)\\.?\\s+)?${W}(?:\\s+${W}){0,3}(?:\\s+(?:from|of)\\s+(?:the\\s+)?${W}(?:\\s+${W}){0,3})?)`);
+  const w = withRe.exec(s);
+  if (w) return `Meeting with ${w[1].trim()}`;
+  const t = /\b(?:to discuss|discussion on|regarding|on the subject of|about)\s+(.{5,70}?)(?=[,.;]|\s+and\s+seek|$)/i.exec(s);
+  if (t) return `Meeting on ${t[1].trim()}`;
+  if (s.length <= 80) return s;
+  const cut = s.slice(0, 80);
+  return cut.slice(0, cut.lastIndexOf(' ')) + '…';
+}
+
+function cleanLocation(s) {
+  return cleanTitle(s).replace(/^(at|in|venue|location|place)\s*[:\-]?\s+/i, '').trim();
+}
+function isProse(l) {
+  return l.split(/\s+/).length > 24 || /\b(is|are|was|were|will|please|requested|invites?|invited|pleased|kindly|participants|shall)\b/i.test(l);
+}
+// "... address by X on 18th December at Lecture Hall 2, Example Institute. Participants ..." -> "Lecture Hall 2, Example Institute"
+function venuePhrase(l) {
+  const re = /\b(?:at|in|venue\s*[:\-]?)\s+((?:the\s+)?[A-Z0-9][^.;\n]{2,80}?)(?=[.;]\s|[.;]?$|\s+(?:on|from|by)\s)/g;
+  let m;
+  while ((m = re.exec(l))) if (LOCATION_RE.test(m[1])) return m[1].trim();
+  return null;
+}
+// One line listing people: "Ravi Kumar, Priya Nair, Meera Iyer." (2+ names, no place words)
+function isNameList(line) {
+  const l = line.trim().replace(/[.;]+$/, '');
+  if (LOCATION_RE.test(l) || /\d/.test(l) || TITLE_WORDS.test(l) || AGENDA_ROW_RE.test(l)) return false;
+  // a name never contains linking words or agenda words ("Arrival and Registration of Participants")
+  if (/\b(of|the|for|with|to|on|by|at|in|from|via|registration|participants|arrival|break|lunch|dinner|session|agenda|thanks)\b/i.test(l)) return false;
+  const parts = l.split(/\s*(?:,|;|\band\b|&)\s*/).filter(Boolean);
+  if (parts.length < 2) return false;
+  const NAME = /^(?:(?:ms|mr|mrs|dr|shri|smt|prof|sh)\.?\s+)?[A-Z][A-Za-z.'-]*(?:\s+[A-Za-z][A-Za-z.'-]*){0,3}$/;
+  return parts.every((p) => NAME.test(p));
+}
+
+// 3+ consecutive short lines that look like names (e.g. a list of people to attend)
+function namesBlock(lines) {
+  const nameLike = (l) => /^[A-Za-z][A-Za-z.' ]*$/.test(l) && l.split(/\s+/).length <= 4
+    && !/\b(and|of|by|the|for|with|to|on|at|in|regards|thanks|agenda|time|session)\b/i.test(l);
+  for (let i = 0; i < lines.length; i++) {
+    let j = i;
+    while (j < lines.length && nameLike(lines[j])) j++;
+    if (j - i >= 3) return { from: i, to: j };
+    i = j;
+  }
+  return null;
+}
+
+// Description text: rejoin lines that a PDF broke at the page edge, and keep extra links (e.g. registration)
+function describeOthers(others, otherLinks) {
+  const out = [];
+  for (const l of others) {
+    const prev = out[out.length - 1];
+    if (prev && prev.length > 50 && !/[.:;!?)]$/.test(prev) && /^[a-z0-9(]|^[A-Z][a-z]+\s+[a-z]/.test(l)) out[out.length - 1] = prev + ' ' + l;
+    else out.push(l);
+  }
+  let text = out.join('\n');
+  const LABEL_ONLY = /\b(Registration|Register|RSVP|Link|Form)\s*:\s*$/im; // "Registration:" whose link was taken out
+  for (const u of otherLinks || []) {
+    if (text.includes(u)) continue;
+    text = LABEL_ONLY.test(text) ? text.replace(LABEL_ONLY, (m) => `${m} ${u}`) : `${text}\n${u}`;
+  }
+  return text.trim().slice(0, 4000);
+}
+
+// ---------- WhatsApp timestamps ----------
+// Copying several WhatsApp messages adds a header to each one. The first header tells us the day the
+// message was received; the headers themselves are removed so their time is not read as the meeting time.
+const CHAT_HEADER_RE = /^\s*(?:\[(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4}),?\s+(\d{1,2})[:.](\d{2})(?:[:.]\d{2})?\s*([ap]\.?\s?m\.?)?\]\s*|(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4}),\s+(\d{1,2})[:.](\d{2})\s*([ap]\.?\s?m\.?)?\s+-\s+)([^:\n]{1,60}):\s?/gim;
+function stripChatHeaders(text) {
+  let received = null;
+  const out = text.replace(CHAT_HEADER_RE, (...g) => {
+    if (!received) {
+      const [d, mo, yr] = g[1] ? [g[1], g[2], g[3]] : [g[7], g[8], g[9]];
+      const y = yr.length === 2 ? 2000 + Number(yr) : Number(yr);
+      if (validDate(y, Number(mo) - 1, Number(d))) received = { y, m: Number(mo) - 1, d: Number(d) };
+    }
+    return '';
+  });
+  return { text: out, received };
+}
+function fmtParts(p) { return `${String(p.d).padStart(2, '0')}-${String(p.m + 1).padStart(2, '0')}-${p.y}`; }
+
+// ---------- main ----------
+/**
+ * opts.ref       Date the message was received (used for "tomorrow" and missing years)
+ * opts.allowAllDay  if a date is found but no time, return an all-day event instead of 'incomplete'
+ *                  (used for documents such as invitation letters)
+ */
+function parse(rawText, opts = {}) {
+  const refDate = opts.ref instanceof Date ? opts.ref : new Date();
+  let ref = istParts(refDate);
+  const chat = stripChatHeaders(normalise(rawText));
+  const text = chat.text;
+  // the WhatsApp timestamp says when the message arrived, unless the person set that date by hand
+  let receivedFrom = opts.receivedSetByUser ? 'user' : 'today';
+  if (chat.received && !opts.receivedSetByUser) { ref = chat.received; receivedFrom = 'whatsapp'; }
+  const links = text.match(URL_RE) || [];
+  const link = links.find((u) => platformOf(u)) || null;
+  const otherLinks = links.filter((u) => u !== link && !/printmessage|mail\.google\.com|email\.gov\.in/i.test(u));
+  // drop email header lines (sender, recipients, "sent" time) before reading anything
+  const noUrl = stripFormatting(text.replace(URL_RE, ' '))
+    .split('\n').filter((l) => !isHeaderLine(l.trim())).join('\n');
+
+  if (CHANGE_WORDS.test(noUrl)) {
+    return { status: 'change', reason: 'Message mentions a reschedule or cancellation' };
+  }
+
+  const dateHit = findDate(noUrl, ref).first;
+  const afterDate = dateHit ? noUrl.slice(0, dateHit.index) + ' ' + noUrl.slice(dateHit.index + dateHit.length) : noUrl;
+  // remove any other numeric dates so they are not read as times
+  const timeHit = findTime(afterDate.replace(/\b\d{1,2}[\/\-.]\d{1,2}[\/\-.]\d{2,4}\b/g, ' '));
+  const allDay = Boolean(dateHit && !timeHit && opts.allowAllDay);
+
+  const received = { date: `${ref.y}-${String(ref.m + 1).padStart(2, '0')}-${String(ref.d).padStart(2, '0')}`, from: receivedFrom };
+  if (!dateHit || (!timeHit && !allDay)) {
+    const looksLikeInvite = TITLE_WORDS.test(noUrl) && (dateHit || timeHit || link);
+    return looksLikeInvite
+      ? { status: 'incomplete', reason: !dateHit && !timeHit ? 'No date or time found' : (!dateHit ? 'No date found' : 'No time found'), hasDate: Boolean(dateHit), hasTime: Boolean(timeHit), received }
+      : { status: 'none', hasDate: Boolean(dateHit), hasTime: Boolean(timeHit), received };
+  }
+
+  const warnings = [];
+  const weekday = findWeekday(noUrl);
+  let y = dateHit.y;
+  if (y == null) y = resolveYear(dateHit.m, dateHit.d, weekday, ref);
+  else if (weekday != null && !dateHit.relative && weekdayOf(y, dateHit.m, dateHit.d) !== weekday) {
+    warnings.push('Weekday in the message does not match the date; the date was used');
+  }
+  if (y == null || !validDate(y, dateHit.m, dateHit.d)) return { status: 'incomplete', reason: 'Date is not valid', received };
+  const fromWhen = receivedFrom === 'whatsapp' ? 'the WhatsApp timestamp' : 'the day the message was received';
+  if (dateHit.relative) {
+    warnings.push(`"${dateHit.word}" counted from ${fmtParts(ref)} (${fromWhen}). If the message came on another day, change "Message received".`);
+  } else {
+    const rel = findDate(noUrl, ref).relative.find((r) => r.d !== dateHit.d || r.m !== dateHit.m || r.y !== y);
+    if (rel) warnings.push(`The message says "${rel.word}" (${fmtParts(rel)} counted from ${fmtParts(ref)}) but also gives the date ${fmtParts({ y, m: dateHit.m, d: dateHit.d })}. The written date was used; please check.`);
+  }
+
+  let start, end;
+  if (allDay) {
+    start = istToDate(y, dateHit.m, dateHit.d, 0, 0);
+    end = istToDate(y, dateHit.m, dateHit.d + 1, 0, 0);
+    warnings.push('No time found; added as an all-day event');
+  } else {
+    start = istToDate(y, dateHit.m, dateHit.d, Math.floor(timeHit.start / 60), timeHit.start % 60);
+    end = istToDate(y, dateHit.m, dateHit.d, Math.floor(timeHit.end / 60), timeHit.end % 60);
+    if (!timeHit.explicitEnd) warnings.push('No end time given; set to 1 hour');
+    if (timeHit.agenda) warnings.push('Times taken from the agenda (first to last session)');
+  }
+
+  // Lines: title, location, attendees, other notes
+  const lines = noUrl.split('\n').map((l) => l.trim()).filter(Boolean);
+  const names = namesBlock(lines);
+  let title = null;
+  let titleIdx = -1;
+  const subj = lines.findIndex((l) => /^\s*(subject|sub)\s*[:\-]/i.test(l));
+  if (subj >= 0) { title = cleanTitle(lines[subj]); titleIdx = subj; }
+  let titleDerived = false;
+  if (!title) {
+    const cands = [];
+    for (let i = 0; i < lines.length && cands.length < 6; i++) {
+      const l = lines[i];
+      if (GREETING_RE.test(l) || (names && i >= names.from && i < names.to) || isNameList(l) || DETAIL_LABEL_RE.test(l)) continue;
+      const rest = removeDateTime(l);
+      if (meaningfulRest(rest).replace(/\s/g, '').length < 3) continue;
+      cands.push({ i, rest: rest.trim(), prose: isProse(l) || l.length > 90 });
+    }
+    // prefer a short line that says what the event is ("Meeting...", "Invitation to..."), then any short line;
+    // a long sentence is turned into a short title
+    const pick = cands.find((c) => !c.prose && TITLE_WORDS.test(c.rest)) || cands.find((c) => !c.prose) || cands[0];
+    if (pick) {
+      if (pick.prose) {
+        title = cleanTitle(titleFromProse(pick.rest));
+        titleDerived = title !== cleanTitle(pick.rest);
+      } else title = cleanTitle(pick.rest);
+      titleIdx = pick.i;
+    }
+  }
+  if (!title) title = 'Meeting';
+  // one-line invites: "... in Main Conference Room" -> move the venue out of the title
+  let inlineVenue = null;
+  const iv = title.match(/^(.{6,}?)\s+(?:in|at|venue)\s*[:\-]?\s+(.+)$/i);
+  if (iv && LOCATION_RE.test(iv[2]) && !isProse(iv[2])) { title = cleanTitle(iv[1]); inlineVenue = cleanLocation(iv[2]); }
+  if (title.length > 150) title = title.slice(0, 147) + '...';
+
+  const locParts = []; // { text, tier }: 3 = labelled "Venue:", 2 = "at <place>" in a sentence, 1 = a line naming a place
+  const attendees = [];
+  const others = [];
+  if (names) attendees.push(lines.slice(names.from, names.to).join(', '));
+  lines.forEach((l, i) => {
+    if ((i === titleIdx && !titleDerived) || GREETING_RE.test(l) || (names && i >= names.from && i < names.to)) return;
+    if (i === titleIdx && titleDerived) { others.push(l); return; }
+    if (DETAIL_LABEL_RE.test(l) && !/^\s*(venue|location|place|address|participants|attendees|members)\b/i.test(l)) {
+      if (meaningfulRest(removeDateTime(l)).length && !/^\s*(date|time|timing|day|when|join(ing)?(\s*link)?|link|url|meeting\s*link)\b/i.test(l)) others.push(l);
+      return;
+    }
+    const rest = removeDateTime(l);
+    if (meaningfulRest(rest).length === 0) return;
+    const labelled = l.match(/^\s*(venue|location|place|address)\s*[:\-]\s*(.+)$/i);
+    if (labelled) { locParts.push({ text: cleanLocation(labelled[2]), tier: 3 }); return; }
+    const agendaRow = AGENDA_ROW_RE.test(l);
+    if (isNameList(l)) { attendees.push(l.trim().replace(/[.;]+$/, '')); return; }
+    const honorifics = (l.match(HONORIFIC_RE) || []).length;
+    if (/^(attendees|participants|members)\s*[:\-]/i.test(l) || (honorifics >= 2 && !LOCATION_RE.test(l) && !isProse(l) && !agendaRow) || (honorifics >= 1 && /^(ms|mr|mrs|dr|shri|smt|prof|sh)\.?\s/i.test(l) && !LOCATION_RE.test(l) && !isProse(l) && !agendaRow)) {
+      attendees.push(l.replace(/^(attendees|participants|members)\s*[:\-]\s*/i, '')); return;
+    }
+    if (LOCATION_RE.test(l) && !agendaRow) {
+      if (!isProse(l)) { locParts.push({ text: cleanLocation(rest), tier: 1 }); return; }
+      const v = venuePhrase(l);
+      if (v) locParts.push({ text: cleanLocation(v), tier: 2 });
+    }
+    others.push(l);
+  });
+  if (inlineVenue) locParts.unshift({ text: inlineVenue, tier: 1 });
+  if (!locParts.length && !link && others.length && others[0].length <= 80 && lines.length <= 8 && !DETAIL_LABEL_RE.test(others[0]) && !isProse(others[0])) locParts.push({ text: cleanLocation(others.shift()), tier: 1 });
+
+  // use only the strongest kind of venue evidence found, then keep the most specific wording
+  const topTier = Math.max(0, ...locParts.map((p) => p.tier));
+  const uniq = locParts.filter((p) => p.tier === topTier && p.text).map((p) => p.text).filter((p, i, a) => !a.some((q, j) => j !== i && q.toLowerCase().includes(p.toLowerCase()) && (q.length > p.length || j < i)));
+  const physical = uniq.join(', ') || null;
+  return {
+    status: 'ok',
+    title,
+    start,
+    end,
+    allDay,
+    location: physical || link || null,
+    physicalLocation: physical,
+    link,
+    otherLinks,
+    platform: platformOf(link),
+    attendees: attendees.join('; ') || null,
+    notes: others,
+    // everything not placed in another field, for the Description box
+    description: describeOthers(others, otherLinks),
+    received,
+    warnings,
+  };
+}
+
+// Formatting helpers used for notes and the settings page
+function fmtIST(date) {
+  const t = new Date(date.getTime() + IST_OFFSET_MIN * 60000);
+  const p = (n) => String(n).padStart(2, '0');
+  return {
+    date: `${p(t.getUTCDate())}-${p(t.getUTCMonth() + 1)}-${t.getUTCFullYear()}`,
+    time: `${p(t.getUTCHours())}:${p(t.getUTCMinutes())}`,
+    weekday: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][t.getUTCDay()],
+    iso: `${t.getUTCFullYear()}-${p(t.getUTCMonth() + 1)}-${p(t.getUTCDate())}T${p(t.getUTCHours())}:${p(t.getUTCMinutes())}:00+05:30`,
+  };
+}
+function describeWhen(start, end, allDay) {
+  const s = fmtIST(start), e = fmtIST(end);
+  if (allDay) return `${s.weekday} ${s.date}, all day`;
+  return `${s.weekday} ${s.date}, ${s.time}–${e.time} IST`;
+}
+
+module.exports = { parse, fmtIST, describeWhen, istToDate };
