@@ -336,3 +336,7 @@ INVITE_NO_MAIL=1 npm start       # run without Mail, e.g. on Linux; open http://
 All names, email IDs, links and places in `test/` and in the screenshots are made up.
 
 </details>
+
+---
+
+**Licence:** MIT. Free to use, change and share. See [LICENSE](LICENSE).
