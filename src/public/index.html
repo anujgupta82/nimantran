@@ -350,6 +350,7 @@ async function readNow(force) {
     if (!m) status('readStatus', 'warn', 'Nothing to read yet.' + errs);
     else if (m.status === 'ok') status('readStatus', m.warnings.length ? 'warn' : 'good', 'Details filled in on the right. Please check them.' + (m.warnings.length ? '\n• ' + m.warnings.join('\n• ') : '') + errs);
     else if (m.status === 'change') status('readStatus', 'warn', 'This looks like a reschedule or cancellation. Fill in the new details on the right if you want to send an invite.' + errs);
+    else if (m.noDate) status('readStatus', 'warn', 'Details filled in on the right, but no date was found. Please pick the date.' + (m.warnings.length ? '\n• ' + m.warnings.join('\n• ') : '') + errs);
     else status('readStatus', 'warn', "Couldn't read everything" + (m.reason ? ` (${m.reason})` : '') + '. Fill in the missing details on the right.' + errs);
   } catch (e) { status('readStatus', 'bad', e.message); }
 }
@@ -366,7 +367,7 @@ function showMeeting() {
   const m = meetings[current] || {};
   original = m.original || $('paste').value;
   showEarlier(m.earlier);
-  if (m.status !== 'ok') { refreshSummary(); return; }
+  if (m.status !== 'ok' && !m.noDate) { refreshSummary(); return; }
   const vals = { title: m.title, allDay: m.allDay, date: m.date, start: m.start, end: m.end, venue: m.venue, link: m.link, participants: m.participants, description: m.description };
   for (const [k, v] of Object.entries(vals)) {
     if (edited.has(k)) continue;
@@ -379,6 +380,10 @@ function showMeeting() {
 for (const f of FIELDS) {
   $(f).addEventListener('input', () => { edited.add(f); if (f !== 'organiserName') $(f).classList.add('edited'); if (f === 'allDay') toggleTimes(); refreshSummary(); });
 }
+// End time left empty: 1 hour after the start, filled in as soon as a start time is there
+function plusHour(t) { const [h, m] = t.split(':').map(Number); const x = (h * 60 + m + 60) % 1440; return String(Math.floor(x / 60)).padStart(2, '0') + ':' + String(x % 60).padStart(2, '0'); }
+$('start').addEventListener('change', () => { if ($('start').value && !$('end').value) { $('end').value = plusHour($('start').value); refreshSummary(); } });
+$('end').addEventListener('blur', () => { if (!$('end').value && $('start').value) { $('end').value = plusHour($('start').value); refreshSummary(); } });
 function toggleTimes() { document.querySelectorAll('.timeField').forEach((d) => d.classList.toggle('hidden', $('allDay').checked)); }
 
 // files

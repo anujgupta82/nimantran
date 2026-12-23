@@ -53,29 +53,21 @@ end tell`;
 const SEND_SCRIPT = `
 on run argv
   set theSubject to item 1 of argv
-  set theBody to item 2 of argv
-  set theSender to item 3 of argv
-  set filePath to item 4 of argv
-  set reviewFirst to ((item 5 of argv) is "1")
-  set recips to items 6 thru -1 of argv
+  set theSender to item 2 of argv
+  set theFile to (POSIX file (item 3 of argv)) as alias
+  set reviewFirst to ((item 4 of argv) is "1")
+  set recips to items 5 thru -1 of argv
   tell application "Mail"
-    -- With an invite file: the file ONLY, no email text. Text made by a script gets wrapped by Mail in its
-    -- "link preview" layout, and Gmail blocks that (DKIM did not pass). The meeting details are in the invite.
+    -- The invite file ONLY, no email text. Text made by a script gets wrapped by Mail in its "link preview"
+    -- layout, and Gmail blocks that (DKIM did not pass). The meeting details are all in the invite.
     -- Always visible: some macOS versions drop attachments from hidden drafts.
-    if filePath is not "" then
-      set m to make new outgoing message with properties {subject:theSubject, visible:true}
-    else
-      set m to make new outgoing message with properties {subject:theSubject, content:theBody & return & return, visible:true}
-    end if
+    set m to make new outgoing message with properties {subject:theSubject, visible:true}
     tell m
       set sender to theSender
       repeat with r in recips
         make new to recipient at end of to recipients with properties {address:(r as text)}
       end repeat
-      if filePath is not "" then
-        set theFile to (POSIX file filePath) as alias
-        tell content to make new attachment with properties {file name:theFile} at after the last paragraph
-      end if
+      tell content to make new attachment with properties {file name:theFile} at after the last paragraph
     end tell
     delay 2
     if reviewFirst then
@@ -128,22 +120,20 @@ function createMacMail({ run = osascript, outbox } = {}) {
       cache = { at: Date.now(), list };
       return list;
     },
-    async send({ from, to, subject, text, ics, review }) {
+    async send({ from, to, subject, ics, review }) {
       const accounts = await this.listAccounts();
       const acc = accounts.find((a) => a.email === String(from.email || '').toLowerCase());
       if (!acc) throw new Error(`"${from.email}" is not an account in Mail on this Mac. Pick one from the Send from list.`);
-      let file = '';
-      if (ics) { // no ics = a plain email (the "Add to Google Calendar" backup)
-        const dir = path.join(outbox, Date.now().toString(36) + Math.random().toString(36).slice(2, 6));
-        fs.mkdirSync(dir, { recursive: true });
-        const base = String(subject || '').replace(/^Invitation:\s*/, '').replace(/\s*@.*$/, '')
-          .replace(/[^A-Za-z0-9 _.-]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60) || 'invite';
-        file = path.join(dir, `${base}.ics`);
-        fs.writeFileSync(file, ics);
-      }
+      // the invite file, named after the meeting like one attached by hand
+      const dir = path.join(outbox, Date.now().toString(36) + Math.random().toString(36).slice(2, 6));
+      fs.mkdirSync(dir, { recursive: true });
+      const base = String(subject || '').replace(/^(Invitation|Updated):\s*/, '').replace(/\s*@.*$/, '')
+        .replace(/[^A-Za-z0-9 _.-]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60) || 'invite';
+      const file = path.join(dir, `${base}.ics`);
+      fs.writeFileSync(file, ics);
       const name = from.name || acc.fullName;
       const sender = name ? `${name.replace(/[<>"]/g, '')} <${acc.email}>` : acc.email;
-      await run(SEND_SCRIPT, [subject, text, sender, file, review ? '1' : '0', ...to], 90000);
+      await run(SEND_SCRIPT, [subject, sender, file, review ? '1' : '0', ...to], 90000);
       return { message: review ? `The invite is open in Mail. Check it and press Send there (from ${acc.email}).` : `Invite sent from ${acc.email} to ${to.join(', ')}` };
     },
   };

@@ -1,33 +1,17 @@
 'use strict';
-// Turns the details typed or checked on the page into an invite: event times, .ics, subject and email text.
+// Turns the details typed or checked on the page into an invite: event times, .ics and email subject.
+// The email carries no text, only the invite file: Gmail blocks script-made email text from Mail (DKIM).
 const crypto = require('crypto');
 const { istToDate, describeWhen } = require('./parser');
 const { buildICS } = require('./ics');
 
 const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
-const URL_RE = /https?:\/\/[^\s<>"']+/gi;
-
-// Web links stay OUT of the email text. When the text holds a link, Mail switches the email to its
-// "link preview" layout, and Gmail blocked those emails (DKIM did not pass). The links stay inside the invite.
-function withoutLinks(text) {
-  return String(text || '').replace(URL_RE, '(link in the attached invite)');
-}
-
-function platformName(url) {
-  if (/teams\.(microsoft|live)\.com/i.test(url)) return 'Microsoft Teams';
-  if (/meet\.google\.com/i.test(url)) return 'Google Meet';
-  if (/zoom\.us/i.test(url)) return 'Zoom';
-  if (/webex\.com/i.test(url)) return 'Webex';
-  return 'online meeting';
-}
-const gcalStamp = (d) => d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
-const istDay = (d) => new Date(d.getTime() + 330 * 60000).toISOString().slice(0, 10).replace(/-/g, '');
 const TIME_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
 
 /**
  * m: { title, date 'YYYY-MM-DD', start 'HH:MM', end 'HH:MM', allDay, venue, link, organiserName, original }
  * settings: { organiserName, organiserEmail, update: { uid, seq } }  (update: replace an invite sent earlier)
- * Returns { ev, ics, subject, text } or throws an Error naming what is wrong.
+ * Returns { ev, ics, subject, when } or throws an Error naming what is wrong.
  */
 function buildInvite(m, to, settings = {}) {
   const title = String(m.title || '').trim();
@@ -43,9 +27,9 @@ function buildInvite(m, to, settings = {}) {
     const s = TIME_RE.exec(String(m.start || ''));
     const e = TIME_RE.exec(String(m.end || ''));
     if (!s) throw new Error('Add a start time');
-    if (!e) throw new Error('Add an end time');
     start = istToDate(y, mo, day, Number(s[1]), Number(s[2]));
-    end = istToDate(y, mo, day, Number(e[1]), Number(e[2]));
+    // no end time: 1 hour by default
+    end = e ? istToDate(y, mo, day, Number(e[1]), Number(e[2])) : new Date(start.getTime() + 60 * 60000);
     if (end <= start) throw new Error('End time must be after the start time');
   }
   if (!to || !to.length) throw new Error('Add at least one email ID to send to');
@@ -76,29 +60,7 @@ function buildInvite(m, to, settings = {}) {
   const when = describeWhen(start, end, ev.allDay);
   const ics = buildICS(ev, { method: 'REQUEST', organizer: organiser, attendees: to });
   const subject = `${settings.update ? 'Updated' : 'Invitation'}: ${title} @ ${when}`;
-  const details = [
-    title,
-    `When: ${when}`,
-    venue ? `Where: ${venue}` : null,
-    link ? `Join: ${platformName(link)} link is in the invite` : null,
-    organiser.name ? `Organiser: ${organiser.name}` : null,
-    participants ? `Participants: ${participants}` : null,
-    description ? `\n${withoutLinks(description)}` : null,
-  ].filter((x) => x !== null).join('\n');
-  const text = `${details}\n\nOpen the attached invite to add this meeting to your calendar.`;
-
-  // Backup for Gmail addresses: an "Add to Google Calendar" link instead of the invite file
-  const q = new URLSearchParams({
-    action: 'TEMPLATE',
-    text: title,
-    dates: ev.allDay ? `${istDay(start)}/${istDay(end)}` : `${gcalStamp(start)}/${gcalStamp(end)}`,
-    details: ev.description.slice(0, 1500),
-    location: ev.location,
-    ctz: 'Asia/Kolkata',
-  });
-  const gcalUrl = `https://calendar.google.com/calendar/render?${q.toString()}`;
-  const linkText = `Add this meeting to your Google Calendar (one click):\n${gcalUrl}\n\n${details}`;
-  return { ev, ics, subject, text, when, gcalUrl, linkText };
+  return { ev, ics, subject, when };
 }
 
 module.exports = { buildInvite };

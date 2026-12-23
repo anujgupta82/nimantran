@@ -24,21 +24,21 @@ test('Mail accounts are listed once each, lower-cased', () => {
 function fakeMail() {
   const calls = [];
   const run = async (script, args) => {
-    calls.push({ script, args, ics: script === SEND_SCRIPT && args[3] ? fs.readFileSync(args[3], 'utf8') : null });
+    calls.push({ script, args, ics: script === SEND_SCRIPT ? fs.readFileSync(args[2], 'utf8') : null });
     return script === LIST_SCRIPT ? MAIL_OUTPUT : 'ok';
   };
   return { calls, mail: createMacMail({ run, outbox: path.join(process.env.INVITE_DATA_DIR, 'outbox') }) };
 }
 
-test('Mail is given subject, body, sender, the .ics file, review flag and every recipient', async () => {
+test('Mail is given subject, sender, the .ics file (named after the meeting), review flag and every recipient', async () => {
   const { calls, mail } = fakeMail();
-  await mail.send({ from: { email: 'me@example.gov.in', name: 'Test User' }, to: ['a@b.in', 'c@d.in'], subject: 'S "quoted"', text: 'T', ics: 'BEGIN:VCALENDAR', review: false });
+  await mail.send({ from: { email: 'me@example.gov.in', name: 'Test User' }, to: ['a@b.in', 'c@d.in'], subject: 'Invitation: Review "Q1" @ Tue', ics: 'BEGIN:VCALENDAR', review: false });
   const send = calls.find((c) => c.script === SEND_SCRIPT);
-  assert.deepEqual(send.args.slice(0, 3), ['S "quoted"', 'T', 'Test User <me@example.gov.in>']);
-  assert.match(send.args[3], /\.ics$/);
+  assert.deepEqual(send.args.slice(0, 2), ['Invitation: Review "Q1" @ Tue', 'Test User <me@example.gov.in>']);
+  assert.match(send.args[2], /\/Review Q1\.ics$/);
   assert.equal(send.ics, 'BEGIN:VCALENDAR');
-  assert.equal(send.args[4], '0');
-  assert.deepEqual(send.args.slice(5), ['a@b.in', 'c@d.in']);
+  assert.equal(send.args[3], '0');
+  assert.deepEqual(send.args.slice(4), ['a@b.in', 'c@d.in']);
 });
 
 test('Accounts without email addresses, or none at all, are explained', async () => {
@@ -51,7 +51,7 @@ test('Accounts without email addresses, or none at all, are explained', async ()
 
 test('An address that is not an account in Mail is refused', async () => {
   const { mail } = fakeMail();
-  await assert.rejects(mail.send({ from: { email: 'someone@else.in' }, to: ['a@b.in'], subject: 's', text: 't', ics: 'x' }), /not an account in Mail/);
+  await assert.rejects(mail.send({ from: { email: 'someone@else.in' }, to: ['a@b.in'], subject: 's', ics: 'x' }), /not an account in Mail/);
 });
 
 test('Send through the page: chosen account becomes organiser, counts go up, choice remembered', async () => {
@@ -70,9 +70,8 @@ test('Send through the page: chosen account becomes organiser, counts go up, cho
     assert.match(r.message, /open in Mail/);
     const send = calls.find((c) => c.script === SEND_SCRIPT);
     assert.match(send.ics, /ORGANIZER;CN="Test User":mailto:me@example.gov.in/); // name from the Mail account
-    assert.equal(send.args[4], '1');
+    assert.equal(send.args[3], '1');
     assert.match(send.ics, /Participants: Ravi Kumar\\, Asha Verma/);
-    assert.match(send.args[1], /Participants: Ravi Kumar, Asha Verma/);
     const book = await fetch(base + '/api/book').then((x) => x.json());
     assert.equal(book.settings.sendFrom, 'me@example.gov.in');
     assert.equal(book.settings.reviewInMail, true);
@@ -125,47 +124,11 @@ test('Sending the same pasted invite twice asks first; the log is a plain text f
   } finally { server.close(); }
 });
 
-test('Email text carries no web links (they stay in the invite); Gmail backup sends a Google Calendar link', async () => {
-  const { calls, mail } = fakeMail();
-  senders.setSender(mail);
-  const server = createApp().listen(0, '127.0.0.1');
-  await new Promise((r) => server.once('listening', r));
-  const base = `http://127.0.0.1:${server.address().port}`;
-  const post = (u, b, m = 'POST') => fetch(base + u, { method: m, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) }).then((r) => r.json());
-  try {
-    const meeting = { title: 'Link check meeting', date: '2026-12-30', start: '11:00', end: '11:30',
-      link: 'https://teams.microsoft.com/meet/1000000000009?p=ExampleOnly', description: 'Meeting ID: 1\nRegister at https://forms.example.com/x' };
-    const to = ['me@example.com', 'someone@gmail.com', 'colleague@example.gov.in'];
-
-    // default: one email to everyone, invite attached, no links in the text
-    await post('/api/send', { meeting, to, from: 'me@example.com', pasted: 'link check 1' });
-    let sends = calls.filter((c) => c.script === SEND_SCRIPT);
-    assert.equal(sends.length, 1);
-    assert.doesNotMatch(sends[0].args[1], /https?:\/\//);
-    assert.match(sends[0].args[1], /Join: Microsoft Teams link is in the invite/);
-    assert.match(sends[0].args[1], /Register at \(link in the attached invite\)/);
-    assert.match(sends[0].ics.replace(/\r\n /g, ''), /LOCATION:https:\/\/teams\.microsoft\.com\/meet\/1000000000009/);
-    assert.deepEqual(sends[0].args.slice(5), to);
-
-    // backup on: Gmail addresses get a plain email with the Google Calendar link, others get the invite
-    await post('/api/settings', { gmailLink: true }, 'PUT');
-    calls.length = 0;
-    const r = await post('/api/send', { meeting, to, from: 'me@example.com', pasted: 'link check 2' });
-    sends = calls.filter((c) => c.script === SEND_SCRIPT);
-    assert.equal(sends.length, 2);
-    assert.deepEqual(sends[0].args.slice(5), ['me@example.com', 'colleague@example.gov.in']);
-    assert.notEqual(sends[0].args[3], '');
-    assert.deepEqual(sends[1].args.slice(5), ['someone@gmail.com']);
-    assert.equal(sends[1].args[3], ''); // no attachment
-    assert.match(sends[1].args[1], /calendar\.google\.com\/calendar\/render\?action=TEMPLATE&text=Link\+check\+meeting&dates=20261230T053000Z%2F20261230T060000Z/);
-    assert.match(r.message, /Add to Google Calendar" link to someone@gmail.com/);
-    await post('/api/settings', { gmailLink: false }, 'PUT');
-  } finally { server.close(); }
+test('The invite email has no text, only the invite file (Gmail blocks script-made text)', () => {
+  assert.doesNotMatch(SEND_SCRIPT, /content:/);
+  assert.match(SEND_SCRIPT, /make new outgoing message with properties \{subject:theSubject, visible:true\}/);
 });
 
-test('With an invite file, Mail gets no email text (Gmail blocks script-made text); the file is named after the meeting', () => {
-  assert.match(SEND_SCRIPT, /if filePath is not "" then\s+set m to make new outgoing message with properties \{subject:theSubject, visible:true\}/);
-});
 
 test('A changed time for a title sent before asks first, then updates the same meeting (same ID, next revision)', async () => {
   const { calls, mail } = fakeMail();

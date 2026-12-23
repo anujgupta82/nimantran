@@ -192,3 +192,42 @@ test('An agenda row with "and" is not a list of participants', () => {
   const q = parse('Review meeting\n24 December\n3:00pm – 4:00pm\nRavi Kumar and Priya Nair', { ref: today });
   assert.equal(q.attendees, 'Ravi Kumar and Priya Nair');
 });
+
+test('One-line invite with commas and a bare weekday: title, next Thursday, 1 hour, venue', () => {
+  const ref = new Date('2026-12-23T05:26:00Z'); // Wed 23-12-2026, 10:56 IST
+  const r = parse('Discussion on Example Platform bid , Thursday 12 PM, CEO Office', { ref });
+  assert.equal(r.status, 'ok');
+  assert.equal(r.title, 'Discussion on Example Platform bid');
+  assert.equal(r.start.toISOString(), '2026-12-24T06:30:00.000Z'); // Thu 12:00 IST
+  assert.equal(r.end.toISOString(), '2026-12-24T07:30:00.000Z');
+  assert.equal(r.physicalLocation, 'CEO Office');
+  assert.match(r.warnings.join(' '), /"Thursday" taken as Thursday 24-12-2026/);
+  // "next" skips today; a weekday that is today means today
+  assert.equal(parse('Review meeting next Wednesday 3 pm', { ref }).start.toISOString(), '2026-12-30T09:30:00.000Z');
+  assert.equal(parse('Sync meeting Wed 11 am', { ref }).start.toISOString(), '2026-12-23T05:30:00.000Z');
+});
+
+test('No date at all: title, time and venue still read; the date is left to the person', () => {
+  const r = parse('Discussion on Example Platform bid, 12 PM, CEO Office', { ref: new Date('2026-12-23T05:26:00Z') });
+  assert.equal(r.status, 'incomplete');
+  assert.equal(r.noDate, true);
+  assert.equal(r.title, 'Discussion on Example Platform bid');
+  assert.equal(r.physicalLocation, 'CEO Office');
+});
+
+test('Commas inside a date or a long sentence are not split', () => {
+  const r = parse('Meeting with Ravi, Priya and Meera on Friday 4 pm', { ref: new Date('2026-12-23T05:26:00Z') });
+  assert.equal(r.title, 'Meeting with Ravi, Priya and Meera');
+  assert.equal(parse('Review on December 24, 2026, 3 pm, Room 5', { ref: new Date('2026-12-23T05:26:00Z') }).start.toISOString(), '2026-12-24T09:30:00.000Z');
+});
+
+test('WhatsApp list item: number, invisible marks, "@" and "onwards" stay out of the title', () => {
+  const r = parse('23/12/26\n1.\u2060 \u2060PQ Review with Example Head @4:00pm onwards', { ref: new Date('2026-12-23T05:31:00Z') });
+  assert.equal(r.status, 'ok');
+  assert.equal(r.title, 'PQ Review with Example Head');
+  assert.equal(r.start.toISOString(), '2026-12-23T10:30:00.000Z'); // 16:00 IST
+  assert.equal(r.end.toISOString(), '2026-12-23T11:30:00.000Z');
+  const s = parse('2) Budget review at 3 pm sharp, Committee Room', { ref: new Date('2026-12-23T05:31:00Z') });
+  assert.equal(s.title, 'Budget review');
+  assert.equal(s.physicalLocation, 'Committee Room');
+});

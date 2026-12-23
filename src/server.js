@@ -12,13 +12,15 @@ const sentlog = require('./sentlog');
 
 function meetingFromParse(p, job) {
   const base = { original: job.originalText, files: job.attachments, received: p.received || null };
-  if (p.status !== 'ok') return { ...base, status: p.status, reason: p.reason || null };
+  if (p.status !== 'ok' && !p.noDate) return { ...base, status: p.status, reason: p.reason || null };
   const s = fmtIST(p.start), e = fmtIST(p.end);
   return {
     ...base,
-    status: 'ok',
+    status: p.noDate ? 'incomplete' : 'ok',
+    reason: p.noDate ? p.reason : undefined,
+    noDate: Boolean(p.noDate),
     title: p.title,
-    date: s.iso.slice(0, 10),
+    date: p.noDate ? '' : s.iso.slice(0, 10),
     start: p.allDay ? '' : s.time,
     end: p.allDay ? '' : e.time,
     allDay: Boolean(p.allDay),
@@ -141,18 +143,7 @@ function createApp() {
     if (updating) {
       inv = buildInvite({ ...(req.body.meeting || {}), organiserName }, to, { organiserName, organiserEmail: from, update: { uid: earlier.uid, seq: earlier.seq + 1 } });
     }
-    const fromInfo = { email: from, name: organiserName };
-    const isGmail = (e) => /@(gmail|googlemail)\.com$/i.test(e);
-    const useLink = store.get().settings.gmailLink;
-    const gmailTo = useLink ? to.filter(isGmail) : [];
-    const fileTo = to.filter((e) => !gmailTo.includes(e));
-    const messages = [];
-    if (fileTo.length) messages.push((await sender.send({ from: fromInfo, to: fileTo, subject: inv.subject, text: inv.text, ics: inv.ics, review })).message);
-    if (gmailTo.length) {
-      await sender.send({ from: fromInfo, to: gmailTo, subject: inv.subject, text: inv.linkText, ics: null, review });
-      messages.push(`${review ? 'Opened in Mail' : 'Sent'} an "Add to Google Calendar" link to ${gmailTo.join(', ')}`);
-    }
-    const r = { message: messages.join('. ') };
+    const r = await sender.send({ from: { email: from, name: organiserName }, to, subject: inv.subject, ics: inv.ics, review });
     store.saveSettings({ sendFrom: from, reviewInMail: review });
     store.recordUse(to);
     sentlog.record({ fp, when: inv.when, title: inv.ev.title, to, uid: inv.ev.uid, seq: inv.ev.sequence, start: inv.ev.start.toISOString(), end: inv.ev.end.toISOString() });

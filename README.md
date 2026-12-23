@@ -15,7 +15,7 @@ Meeting invites often come as WhatsApp messages or forwarded PDFs, not as calend
 ## What you need
 
 - **A Mac.** Nimantran is built for macOS for now.
-- **The Mail app on your Mac, with your email account added** (for example Gmail or your office email). Nimantran sends each invite through Mail, from the account you choose.
+- **The Mail app on your Mac, with your email account added** (this could be any email account with which you are comfortable sending calendar invites to yourself, for example Gmail or your office email). Nimantran sends each invite through Mail, from the account you choose.
 - **Node.js** (free). Setup step 2 shows how to get it.
 - **About 15 minutes**, one time only.
 
@@ -239,14 +239,15 @@ Tick **Open in Mail to check before sending**. The button becomes **Open in Mail
 
 | In the message | Examples it reads |
 |---|---|
-| Dates | `24 December 2026`, `Thursday, 24 December`, `24/12/2026`, `24.12.2026`, `today`, `tomorrow` |
+| Dates | `24 December 2026`, `Thursday, 24 December`, `24/12/2026`, `24.12.2026`, `today`, `tomorrow`, a weekday on its own like `Thursday` or `next Mon` (the next such day from when the message came) |
 | Times | `5:00 – 6:00pm`, `10:30AM-11:30`, `3 pm`, `1500 hrs` |
 | Online links | Microsoft Teams, Google Meet, Zoom, Webex, NIC VC |
 | Venue | Lines with a room, floor, building or "Venue:" |
 | Participants | A line of names, like `Ravi Kumar, Priya Nair, Meera Iyer` |
 | Description | Meeting ID, passcode, and any other lines |
+| One line | `Discussion on Example bid, Thursday 12 PM, CEO Office`: title, time and venue are picked out of the commas |
 
-All times are India Standard Time (IST). Messages that say a meeting is **postponed** or **cancelled** are not sent; you get a note to update your calendar yourself.
+All times are India Standard Time (IST). With no end time (in the message or on the page), the meeting is set to 1 hour. If no date is found, everything else is still filled in and you just pick the date. Messages that say a meeting is **postponed** or **cancelled** are not sent; you get a note to update your calendar yourself.
 
 </details>
 

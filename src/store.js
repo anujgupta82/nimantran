@@ -16,8 +16,7 @@ const DEFAULT_BOOK = {
   // { id, name, members: [email], builtIn? }  "My IDs" is pre-selected when the page opens
   groups: [{ id: MY_IDS, name: 'My IDs', members: [], builtIn: true }],
   // sendFrom: the Mail account last used; reviewInMail: open in Mail instead of sending straight away
-  // gmailLink: Gmail addresses get an "Add to Google Calendar" link instead of the invite file (backup, off)
-  settings: { organiserName: '', organiserEmail: '', sendFrom: '', reviewInMail: false, gmailLink: false },
+  settings: { organiserName: '', organiserEmail: '', sendFrom: '', reviewInMail: false },
 };
 
 function load() {
@@ -104,7 +103,6 @@ module.exports = {
     }
     if (s.sendFrom != null) book.settings.sendFrom = norm(s.sendFrom);
     if (s.reviewInMail != null) book.settings.reviewInMail = Boolean(s.reviewInMail);
-    if (s.gmailLink != null) book.settings.gmailLink = Boolean(s.gmailLink);
     save();
   },
   // Called after an invite is sent: new IDs join the address book, and usage counts go up.

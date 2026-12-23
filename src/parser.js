@@ -16,6 +16,7 @@ const MONTHS = { jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7,
 const MONTH_RE = '(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)';
 const WEEKDAY_RE = /\b(sunday|monday|tuesday|wednesday|thursday|friday|saturday|sun|mon|tue|tues|wed|thu|thur|thurs|fri|sat)\b\.?/gi;
 const WEEKDAY_INDEX = { sun: 0, mon: 1, tue: 2, wed: 3, thu: 4, fri: 5, sat: 6 };
+const WEEKDAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 const INVITE_WORDS = /\b(meeting|meet|vc|video ?conference|call|discussion|review|join|invite|scheduled|venue|session|presentation|demo|workshop|standup|stand-up|briefing)\b/i;
 const CHANGE_WORDS = /\b(postponed|preponed|rescheduled|re-scheduled|cancel+ed|cancel+ation|deferred|stands cancel+ed|shifted to|changed to|revised time|new time)\b/i;
@@ -46,7 +47,7 @@ function normalise(text) {
     .replace(/\r/g, '')
     .replace(/[\u2010-\u2015\u2212]/g, '-')          // en/em dashes -> hyphen
     .replace(/[\u00a0\u202f\u2009\u2007\u200b]/g, ' ') // odd spaces (WhatsApp/Google copy)
-    .replace(/[\u200e\u200f]/g, '');
+    .replace(/[\u200c\u200d\u200e\u200f\u2060\ufeff]/g, '');   // invisible joiners WhatsApp adds around list numbers
 }
 const URL_RE = /https?:\/\/[^\s<>"']+/gi;
 
@@ -81,13 +82,25 @@ function findDate(text, ref) {
     const base = new Date(Date.UTC(ref.y, ref.m, ref.d + add));
     found.push({ index: m.index, length: m[0].length, d: base.getUTCDate(), m: base.getUTCMonth(), y: base.getUTCFullYear(), relative: true, word: m[1].toLowerCase() });
   }
+  // a weekday on its own ("Thursday 12 PM", "next Mon"): the first such day from the day the message came,
+  // that day itself included ("next" skips it). Used only when no written date or today/tomorrow is given.
+  const reE = /\b(?:(next|this|coming)\s+)?(sunday|monday|tuesday|wednesday|thursday|friday|saturday|sun|mon|tues?|wed|thu(?:rs?)?|fri|sat)\b\.?/gi;
+  while ((m = reE.exec(text))) {
+    const want = WEEKDAY_INDEX[m[2].slice(0, 3).toLowerCase()];
+    const today = weekdayOf(ref.y, ref.m, ref.d);
+    let add = (want - today + 7) % 7;
+    if (add === 0 && m[1] && m[1].toLowerCase() === 'next') add = 7;
+    const base = new Date(Date.UTC(ref.y, ref.m, ref.d + add));
+    found.push({ index: m.index, length: m[0].length, d: base.getUTCDate(), m: base.getUTCMonth(), y: base.getUTCFullYear(), relative: true, weekdayOnly: true, word: m[0].replace(/\.$/, '') });
+  }
   const valid = found
     .filter((f) => f.m >= 0 && f.m <= 11 && f.d >= 1 && f.d <= 31 && (f.y == null || validDate(f.y, f.m, f.d)))
     .sort((a, b) => a.index - b.index);
-  // a written date ("Date: 22/12/2026", "24 December") wins over "today" / "tomorrow"
+  // a written date ("Date: 22/12/2026", "24 December") wins over "today" / "tomorrow", which win over a bare weekday
   const written = valid.filter((f) => !f.relative);
-  const relative = valid.filter((f) => f.relative);
-  return { first: written[0] || relative[0] || null, all: valid, relative };
+  const relative = valid.filter((f) => f.relative && !f.weekdayOnly);
+  const weekdays = valid.filter((f) => f.weekdayOnly);
+  return { first: written[0] || relative[0] || weekdays[0] || null, all: valid, relative };
 }
 
 function findWeekday(text) {
@@ -215,7 +228,10 @@ function cleanTitle(s) {
   // drop connectors left behind once the date/time was removed ("on 22/12 at 3 pm in" -> "in")
   for (let i = 0; i < 3; i++) t = t.replace(/\b(on|at|from|dated|by|between|and)\s+(?=(on|at|from|dated|by|between|and|in)\b)/gi, '');
   return t
+    .replace(/^\s*(\d{1,2}[.)]|[-*•▪●◦])\s+/, '')                       // list number or bullet: "1. ", "2) ", "• "
     .replace(/^\s*(subject|sub|title|agenda|meeting invite|invitation)\s*[:\-]\s*/i, '')
+    .replace(/\s*@\s*(onwards?)?\s*$/i, '')                              // "@4:00pm onwards" once the time is gone
+    .replace(/\s+(onwards?|sharp)\s*$/i, '')
     .replace(/\s+(on|at|from|dated|scheduled)\s*[,\-:]?\s*$/i, '')
     .replace(/[\s,\-:|]+$/g, '')
     .replace(/^[\s,\-:|]+/g, '')
@@ -336,6 +352,24 @@ function stripChatHeaders(text) {
   });
   return { text: out, received };
 }
+// "Discussion on X, Thursday 12 PM, CEO Office": a line that mixes words with a comma-separated date/time part
+// is split into one line per part, so the title, time and venue are found as if typed on separate lines.
+// A bare year after a comma stays with the date before it ("December 24, 2026").
+function splitCommaLine(line) {
+  if (!line.includes(',') || isNameList(line)) return line;
+  const parts = [];
+  for (const raw of line.split(',')) {
+    const p = raw.trim();
+    if (!p) continue;
+    if (/^\d{4}\b/.test(p) && parts.length) parts[parts.length - 1] += ', ' + p; else parts.push(p);
+  }
+  if (parts.length < 2) return line;
+  // only short, chat-style lines, and only when one part is a time on its own ("12 PM", "Thursday 3:30 pm")
+  if (line.length > 120 || isProse(line)) return line;
+  const pureWhen = parts.filter((p) => meaningfulRest(removeDateTime(p)).length === 0 && /\d\s*(a\.?\s?m|p\.?\s?m|hrs?)\b|\d[:.]\d{2}/i.test(p));
+  const hasWords = parts.some((p) => meaningfulRest(removeDateTime(p)).replace(/\s/g, '').length >= 3);
+  return pureWhen.length && hasWords ? parts.join('\n') : line;
+}
 function fmtParts(p) { return `${String(p.d).padStart(2, '0')}-${String(p.m + 1).padStart(2, '0')}-${p.y}`; }
 
 // ---------- main ----------
@@ -357,19 +391,28 @@ function parse(rawText, opts = {}) {
   const otherLinks = links.filter((u) => u !== link && !/printmessage|mail\.google\.com|email\.gov\.in/i.test(u));
   // drop email header lines (sender, recipients, "sent" time) before reading anything
   const noUrl = stripFormatting(text.replace(URL_RE, ' '))
-    .split('\n').filter((l) => !isHeaderLine(l.trim())).join('\n');
+    .split('\n').filter((l) => !isHeaderLine(l.trim()))
+    // "4:00pm onwards", "3 pm sharp": the word says nothing more than the time
+    .map((l) => l.replace(/((?:\d\s*(?:a\.?\s?m|p\.?\s?m|hrs?)\.?)|\d[:.]\d{2})\s*(onwards?|sharp)\b/gi, '$1'))
+    .map(splitCommaLine).join('\n');
 
   if (CHANGE_WORDS.test(noUrl)) {
     return { status: 'change', reason: 'Message mentions a reschedule or cancellation' };
   }
 
-  const dateHit = findDate(noUrl, ref).first;
+  let dateHit = findDate(noUrl, ref).first;
   const afterDate = dateHit ? noUrl.slice(0, dateHit.index) + ' ' + noUrl.slice(dateHit.index + dateHit.length) : noUrl;
   // remove any other numeric dates so they are not read as times
   const timeHit = findTime(afterDate.replace(/\b\d{1,2}[\/\-.]\d{1,2}[\/\-.]\d{2,4}\b/g, ' '));
   const allDay = Boolean(dateHit && !timeHit && opts.allowAllDay);
 
   const received = { date: `${ref.y}-${String(ref.m + 1).padStart(2, '0')}-${String(ref.d).padStart(2, '0')}`, from: receivedFrom };
+  // a time but no date: still read the title, time and venue, and leave the date for the person to fill in
+  let noDate = false;
+  if (!dateHit && timeHit && TITLE_WORDS.test(noUrl)) {
+    noDate = true;
+    dateHit = { d: ref.d, m: ref.m, y: ref.y, index: 0, length: 0 };
+  }
   if (!dateHit || (!timeHit && !allDay)) {
     const looksLikeInvite = TITLE_WORDS.test(noUrl) && (dateHit || timeHit || link);
     return looksLikeInvite
@@ -386,7 +429,11 @@ function parse(rawText, opts = {}) {
   }
   if (y == null || !validDate(y, dateHit.m, dateHit.d)) return { status: 'incomplete', reason: 'Date is not valid', received };
   const fromWhen = receivedFrom === 'whatsapp' ? 'the WhatsApp timestamp' : 'the day the message was received';
-  if (dateHit.relative) {
+  if (noDate) {
+    // nothing to say about the date: the page asks for it
+  } else if (dateHit.weekdayOnly) {
+    warnings.push(`"${dateHit.word}" taken as ${WEEKDAY_NAMES[weekdayOf(y, dateHit.m, dateHit.d)]} ${fmtParts({ y, m: dateHit.m, d: dateHit.d })}, counted from ${fmtParts(ref)} (${fromWhen}). If the message came on another day, change "Message received".`);
+  } else if (dateHit.relative) {
     warnings.push(`"${dateHit.word}" counted from ${fmtParts(ref)} (${fromWhen}). If the message came on another day, change "Message received".`);
   } else {
     const rel = findDate(noUrl, ref).relative.find((r) => r.d !== dateHit.d || r.m !== dateHit.m || r.y !== y);
@@ -476,7 +523,8 @@ function parse(rawText, opts = {}) {
   const uniq = locParts.filter((p) => p.tier === topTier && p.text).map((p) => p.text).filter((p, i, a) => !a.some((q, j) => j !== i && q.toLowerCase().includes(p.toLowerCase()) && (q.length > p.length || j < i)));
   const physical = uniq.join(', ') || null;
   return {
-    status: 'ok',
+    status: noDate ? 'incomplete' : 'ok',
+    ...(noDate ? { reason: 'No date found', noDate: true } : {}),
     title,
     start,
     end,

@@ -104,3 +104,19 @@ test('Requests from other host names are refused', async () => {
   });
   assert.equal(status, 403);
 });
+
+test('Page read without a date still returns title, times and venue, date empty', async () => {
+  const r = await call('POST', '/api/read', { text: 'Discussion on Example Platform bid, 12 PM, CEO Office' });
+  const m = r.meetings[0];
+  assert.equal(m.status, 'incomplete'); assert.equal(m.noDate, true);
+  assert.equal(m.title, 'Discussion on Example Platform bid');
+  assert.equal(m.date, ''); assert.equal(m.start, '12:00'); assert.equal(m.end, '13:00'); assert.equal(m.venue, 'CEO Office');
+});
+
+test('No end time: the invite lasts 1 hour', async () => {
+  const { buildInvite } = require('../src/invite');
+  const inv = buildInvite({ title: 'Example review', date: '2026-12-24', start: '16:00', end: '' }, ['me@example.com']);
+  assert.equal(inv.ev.start.toISOString(), '2026-12-24T10:30:00.000Z');
+  assert.equal(inv.ev.end.toISOString(), '2026-12-24T11:30:00.000Z');
+  assert.throws(() => buildInvite({ title: 'Example review', date: '2026-12-24', start: '16:00', end: '15:00' }, ['me@example.com']), /after the start/);
+});
