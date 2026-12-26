@@ -58,8 +58,8 @@ function buildInvite(m, to, settings = {}) {
     description: descParts.join('\n'),
   };
   const when = describeWhen(start, end, ev.allDay);
-  const ics = buildICS(ev, { method: 'REQUEST', organizer: organiser, attendees: to });
-  const subject = `${settings.update ? 'Updated' : 'Invitation'}: ${title} @ ${when}`;
+  const ics = buildICS(ev, { method: settings.cancel ? 'CANCEL' : 'REQUEST', organizer: organiser, attendees: to });
+  const subject = `${settings.cancel ? 'Cancelled' : settings.update ? 'Updated' : 'Invitation'}: ${title} @ ${when}`;
   return { ev, ics, subject, when };
 }
 

@@ -24,7 +24,8 @@ function fold(line) {
 /**
  * ev: { uid, sequence, title, start, end, allDay, location, description }
  * An update keeps the uid and raises sequence, so calendars move the meeting instead of adding a copy.
- * opts.method: 'REQUEST' for an emailed invite (default), or undefined for a plain event file
+ * opts.method: 'REQUEST' for an emailed invite (default), 'CANCEL' to take a sent invite off calendars
+ *   (same uid, higher sequence), or undefined for a plain event file
  * opts.organizer: { email, name }   opts.attendees: [email, ...]
  */
 function buildICS(ev, opts = { method: 'REQUEST' }) {
@@ -45,7 +46,7 @@ function buildICS(ev, opts = { method: 'REQUEST' }) {
   );
   if (ev.location) lines.push(`LOCATION:${esc(ev.location)}`);
   if (ev.description) lines.push(`DESCRIPTION:${esc(ev.description)}`);
-  if (opts.method === 'REQUEST') {
+  if (opts.method === 'REQUEST' || opts.method === 'CANCEL') {
     const org = opts.organizer || {};
     const cn = org.name ? `;CN="${String(org.name).replace(/["\\;:,]/g, ' ')}"` : '';
     lines.push(`ORGANIZER${cn}:mailto:${org.email || 'organiser@invalid'}`);
@@ -55,13 +56,11 @@ function buildICS(ev, opts = { method: 'REQUEST' }) {
   }
   lines.push(
     `SEQUENCE:${Number(ev.sequence) || 0}`,
-    'STATUS:CONFIRMED',
+    opts.method === 'CANCEL' ? 'STATUS:CANCELLED' : 'STATUS:CONFIRMED',
     'TRANSP:OPAQUE',
-    'BEGIN:VALARM',
-    'ACTION:DISPLAY',
-    'DESCRIPTION:Reminder',
-    'TRIGGER:-PT15M',
-    'END:VALARM',
+  );
+  if (opts.method !== 'CANCEL') lines.push('BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Reminder', 'TRIGGER:-PT15M', 'END:VALARM');
+  lines.push(
     'END:VEVENT',
     'END:VCALENDAR',
   );

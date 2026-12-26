@@ -1,0 +1,1588 @@
+Nimantran 1.13.0: what it reads from each test message
+Made by "npm run test-cases". All names, email IDs, links and places are made up.
+Times are India Standard Time (IST).
+
+==================================================
+Test case 1: Pasted invite fills the details
+==================================================
+Message received: 26-12-2026
+
+Input:
+--------------------------------------------------
+Meeting with Acme.AI
+Wednesday, December 30
+12:00pm – 1:00pm
+O/o Director
+--------------------------------------------------
+
+Output:
+  Status       : ok
+  Title        : Meeting with Acme.AI
+  Date         : Wed 30-12-2026
+  Start        : 12:00
+  End          : 13:00
+  All-day      : no
+  Venue        : O/o Director
+  Online link  : (none)
+  Participants : (none)
+  Description  : (none)
+  Notes        : (none)
+
+==================================================
+Test case 2: Received date from the page is used for "tomorrow"; description is filled
+==================================================
+Message received: 21-12-2026
+
+Input:
+--------------------------------------------------
+Call with Partner team tomorrow 3 pm
+Meeting ID: 123 456
+--------------------------------------------------
+
+Output:
+  Status       : ok
+  Title        : Call with Partner team
+  Date         : Tue 22-12-2026
+  Start        : 15:00
+  End          : 16:00
+  All-day      : no
+  Venue        : (none)
+  Online link  : (none)
+  Participants : (none)
+  Description  : Meeting ID: 123 456
+  Notes        : "tomorrow" counted from 21-12-2026 (the day the message was received). If the message came on another day, change "Message received".
+                 No end time given; set to 1 hour
+
+==================================================
+Test case 3: PDF invite and agenda dropped together read as one meeting
+==================================================
+Message received: 26-12-2026
+
+Input:
+--------------------------------------------------
+office.desk < office.desk@example.gov.in >
+Fwd: Invitation to the address by Dr. Asha Rao, Founder of Example AI, on 18th December
+2026 at Example Institute-reg
+Director Office < director.office@example.gov.in >
+Sat, 12 Dec 2026 10:33:00 AM +0530
+To "Sample Officer"<sample.officer@example.gov.in>, "Office Desk"
+<office.desk@example.gov.in>
+Sir/Madam,
+The School of Computing, Example Institute is pleased to invite officers to an address by Dr. Asha
+Rao on 18th December 2026 at Lecture Hall 2, Example Institute. Participants are requested to
+complete registration using the link below by 15th December 2026.
+Registration: https://forms.example.com/register-123
+Regards,
+Director Office
+https://mail.example.gov.in/h/printmessage?id=12345&tz=Asia/Kolkata
+
+-- 1 of 1 --
+
+Agenda
+Time Session Speaker / Moderator
+04:30 PM –
+05:00 PM
+Arrival and Registration of Participants
+05:00 PM –
+05:05 PM
+Welcome and Inaugural Remarks Dean, School of Computing
+05:05 PM-
+05:15 PM
+Address by Director, Example Institute Director
+05:15 PM –
+05:30 PM
+Address by Secretary, Example Ministry Secretary
+05:30 PM –
+06:30 PM
+Keynote Address by Dr. Asha Rao Dr. Asha Rao
+06:30 PM –
+07:00 PM
+Vote of Thanks followed by High Tea
+
+-- 1 of 1 --
+--------------------------------------------------
+
+Output:
+  Status       : ok
+  Title        : Invitation to the address by Dr. Asha Rao, Founder of Example AI
+  Date         : Fri 18-12-2026
+  Start        : 16:30
+  End          : 19:00
+  All-day      : no
+  Venue        : Lecture Hall 2, Example Institute
+  Online link  : (none)
+  Participants : (none)
+  Description  : The School of Computing, Example Institute is pleased to invite officers to an address by Dr. Asha Rao on 18th December 2026 at Lecture Hall 2, Example Institute. Participants are requested to complete registration using the link below by 15th December 2026.
+                 Registration: https://forms.example.com/register-123
+                 Agenda
+                 Time Session Speaker / Moderator
+                 Arrival and Registration of Participants
+                 Welcome and Inaugural Remarks Dean, School of Computing Address by Director, Example Institute Director Address by Secretary, Example Ministry Secretary
+                 Keynote Address by Dr. Asha Rao Dr. Asha Rao
+                 Vote of Thanks followed by High Tea
+  Notes        : Times taken from the agenda (first to last session)
+
+==================================================
+Test case 4: Page read without a date still returns title, times and venue, date empty
+==================================================
+Message received: 26-12-2026
+
+Input:
+--------------------------------------------------
+Discussion on Example Platform bid, 12 PM, CEO Office
+--------------------------------------------------
+
+Output:
+  Status       : incomplete (No date found)
+  Title        : Discussion on Example Platform bid
+  Date         : (none found)
+  Start        : 12:00
+  End          : 13:00
+  All-day      : no
+  Venue        : CEO Office
+  Online link  : (none)
+  Participants : (none)
+  Description  : (none)
+  Notes        : No end time given; set to 1 hour
+
+==================================================
+Test case 5: Screenshot case: invitation PDF + agenda PDF + names + instruction -> one meeting
+==================================================
+Message received: 18-12-2026
+
+Input:
+--------------------------------------------------
+office.desk < office.desk@example.gov.in >
+Fwd: Invitation to the address by Dr. Asha Rao, Founder of Example AI, on 18th December
+2026 at Example Institute-reg
+Director Office < director.office@example.gov.in >
+Sat, 12 Dec 2026 10:33:00 AM +0530
+To "Sample Officer"<sample.officer@example.gov.in>, "Office Desk"
+<office.desk@example.gov.in>
+Sir/Madam,
+The School of Computing, Example Institute is pleased to invite officers to an address by Dr. Asha
+Rao on 18th December 2026 at Lecture Hall 2, Example Institute. Participants are requested to
+complete registration using the link below by 15th December 2026.
+Registration: https://forms.example.com/register-123
+Regards,
+Director Office
+https://mail.example.gov.in/h/printmessage?id=12345&tz=Asia/Kolkata
+
+-- 1 of 1 --
+
+Agenda
+Time Session Speaker / Moderator
+04:30 PM –
+05:00 PM
+Arrival and Registration of Participants
+05:00 PM –
+05:05 PM
+Welcome and Inaugural Remarks Dean, School of Computing
+05:05 PM-
+05:15 PM
+Address by Director, Example Institute Director
+05:15 PM –
+05:30 PM
+Address by Secretary, Example Ministry Secretary
+05:30 PM –
+06:30 PM
+Keynote Address by Dr. Asha Rao Dr. Asha Rao
+06:30 PM –
+07:00 PM
+Vote of Thanks followed by High Tea
+
+-- 1 of 1 --
+
+Ravi Kumar Vice President
+Meera Iyer
+Karan
+Sunil Rao
+Amit Shah
+Nisha Paul
+
+Sir please do the registration mentioned in email
+--------------------------------------------------
+
+Output:
+  Status       : ok
+  Title        : Invitation to the address by Dr. Asha Rao, Founder of Example AI
+  Date         : Fri 18-12-2026
+  Start        : 16:30
+  End          : 19:00
+  All-day      : no
+  Venue        : Lecture Hall 2, Example Institute
+  Online link  : (none)
+  Participants : Ravi Kumar (Vice President), Meera Iyer, Karan, Sunil Rao, Amit Shah, Nisha Paul
+  Description  : The School of Computing, Example Institute is pleased to invite officers to an address by Dr. Asha Rao on 18th December 2026 at Lecture Hall 2, Example Institute. Participants are requested to complete registration using the link below by 15th December 2026.
+                 Registration: https://forms.example.com/register-123
+                 Agenda
+                 Time Session Speaker / Moderator
+                 Arrival and Registration of Participants
+                 Welcome and Inaugural Remarks Dean, School of Computing Address by Director, Example Institute Director Address by Secretary, Example Ministry Secretary
+                 Keynote Address by Dr. Asha Rao Dr. Asha Rao
+                 Vote of Thanks followed by High Tea
+                 Sir please do the registration mentioned in email
+  Notes        : Times taken from the agenda (first to last session)
+
+==================================================
+Test case 6: Invitation PDF alone (no time anywhere) -> all-day event on the right date
+==================================================
+Message received: 18-12-2026
+
+Input:
+--------------------------------------------------
+office.desk < office.desk@example.gov.in >
+Fwd: Invitation to the address by Dr. Asha Rao, Founder of Example AI, on 18th December
+2026 at Example Institute-reg
+Director Office < director.office@example.gov.in >
+Sat, 12 Dec 2026 10:33:00 AM +0530
+To "Sample Officer"<sample.officer@example.gov.in>, "Office Desk"
+<office.desk@example.gov.in>
+Sir/Madam,
+The School of Computing, Example Institute is pleased to invite officers to an address by Dr. Asha
+Rao on 18th December 2026 at Lecture Hall 2, Example Institute. Participants are requested to
+complete registration using the link below by 15th December 2026.
+Registration: https://forms.example.com/register-123
+Regards,
+Director Office
+https://mail.example.gov.in/h/printmessage?id=12345&tz=Asia/Kolkata
+
+-- 1 of 1 --
+--------------------------------------------------
+
+Output:
+  Status       : ok
+  Title        : Invitation to the address by Dr. Asha Rao, Founder of Example AI
+  Date         : Fri 18-12-2026
+  Start        : -
+  End          : -
+  All-day      : yes
+  Venue        : Lecture Hall 2, Example Institute
+  Online link  : (none)
+  Participants : (none)
+  Description  : The School of Computing, Example Institute is pleased to invite officers to an address by Dr. Asha Rao on 18th December 2026 at Lecture Hall 2, Example Institute. Participants are requested to complete registration using the link below by 15th December 2026.
+                 Registration: https://forms.example.com/register-123
+  Notes        : No time found; added as an all-day event
+
+==================================================
+Test case 7: Agenda alone (no date) is not added
+==================================================
+Message received: 18-12-2026
+
+Input:
+--------------------------------------------------
+Agenda
+Time Session Speaker / Moderator
+04:30 PM –
+05:00 PM
+Arrival and Registration of Participants
+05:00 PM –
+05:05 PM
+Welcome and Inaugural Remarks Dean, School of Computing
+05:05 PM-
+05:15 PM
+Address by Director, Example Institute Director
+05:15 PM –
+05:30 PM
+Address by Secretary, Example Ministry Secretary
+05:30 PM –
+06:30 PM
+Keynote Address by Dr. Asha Rao Dr. Asha Rao
+06:30 PM –
+07:00 PM
+Vote of Thanks followed by High Tea
+
+-- 1 of 1 --
+--------------------------------------------------
+
+Output:
+  Status       : incomplete (No date found)
+  Title        : Agenda
+  Date         : (none found)
+  Start        : 16:30
+  End          : 19:00
+  All-day      : no
+  Venue        : (none)
+  Online link  : (none)
+  Participants : (none)
+  Description  : Time Session Speaker / Moderator
+                 Arrival and Registration of Participants
+                 Welcome and Inaugural Remarks Dean, School of Computing Address by Director, Example Institute Director Address by Secretary, Example Ministry Secretary
+                 Keynote Address by Dr. Asha Rao Dr. Asha Rao
+                 Vote of Thanks followed by High Tea
+  Notes        : Times taken from the agenda (first to last session)
+
+==================================================
+Test case 8: Two different meetings sent back to back stay separate
+==================================================
+Message received: 18-12-2026
+
+Input:
+--------------------------------------------------
+Meeting on Document Portal RFQ
+22 December
+11:00 - 12:00
+
+Please attend sir
+--------------------------------------------------
+
+Output:
+  Status       : ok
+  Title        : Meeting on Document Portal RFQ
+  Date         : Tue 22-12-2026
+  Start        : 11:00
+  End          : 12:00
+  All-day      : no
+  Venue        : (none)
+  Online link  : (none)
+  Participants : (none)
+  Description  : Please attend sir
+  Notes        : (none)
+
+==================================================
+Test case 9: Two different meetings sent back to back stay separate
+==================================================
+Message received: 18-12-2026
+
+Input:
+--------------------------------------------------
+VC with Partner Ministry
+22 December
+3 pm - 4 pm
+--------------------------------------------------
+
+Output:
+  Status       : ok
+  Title        : VC with Partner Ministry
+  Date         : Tue 22-12-2026
+  Start        : 15:00
+  End          : 16:00
+  All-day      : no
+  Venue        : (none)
+  Online link  : (none)
+  Participants : (none)
+  Description  : (none)
+  Notes        : (none)
+
+==================================================
+Test case 10: Description from a PDF: lines broken by the page edge are rejoined, registration link kept
+==================================================
+Message received: 18-12-2026
+
+Input:
+--------------------------------------------------
+office.desk < office.desk@example.gov.in >
+Fwd: Invitation to the address by Dr. Asha Rao, Founder of Example AI, on 18th December
+2026 at Example Institute-reg
+Director Office < director.office@example.gov.in >
+Sat, 12 Dec 2026 10:33:00 AM +0530
+To "Sample Officer"<sample.officer@example.gov.in>, "Office Desk"
+<office.desk@example.gov.in>
+Sir/Madam,
+The School of Computing, Example Institute is pleased to invite officers to an address by Dr. Asha
+Rao on 18th December 2026 at Lecture Hall 2, Example Institute. Participants are requested to
+complete registration using the link below by 15th December 2026.
+Registration: https://forms.example.com/register-123
+Regards,
+Director Office
+https://mail.example.gov.in/h/printmessage?id=12345&tz=Asia/Kolkata
+
+-- 1 of 1 --
+
+Agenda
+Time Session Speaker / Moderator
+04:30 PM –
+05:00 PM
+Arrival and Registration of Participants
+05:00 PM –
+05:05 PM
+Welcome and Inaugural Remarks Dean, School of Computing
+05:05 PM-
+05:15 PM
+Address by Director, Example Institute Director
+05:15 PM –
+05:30 PM
+Address by Secretary, Example Ministry Secretary
+05:30 PM –
+06:30 PM
+Keynote Address by Dr. Asha Rao Dr. Asha Rao
+06:30 PM –
+07:00 PM
+Vote of Thanks followed by High Tea
+
+-- 1 of 1 --
+--------------------------------------------------
+
+Output:
+  Status       : ok
+  Title        : Invitation to the address by Dr. Asha Rao, Founder of Example AI
+  Date         : Fri 18-12-2026
+  Start        : 16:30
+  End          : 19:00
+  All-day      : no
+  Venue        : Lecture Hall 2, Example Institute
+  Online link  : (none)
+  Participants : (none)
+  Description  : The School of Computing, Example Institute is pleased to invite officers to an address by Dr. Asha Rao on 18th December 2026 at Lecture Hall 2, Example Institute. Participants are requested to complete registration using the link below by 15th December 2026.
+                 Registration: https://forms.example.com/register-123
+                 Agenda
+                 Time Session Speaker / Moderator
+                 Arrival and Registration of Participants
+                 Welcome and Inaugural Remarks Dean, School of Computing Address by Director, Example Institute Director Address by Secretary, Example Ministry Secretary
+                 Keynote Address by Dr. Asha Rao Dr. Asha Rao
+                 Vote of Thanks followed by High Tea
+  Notes        : Times taken from the agenda (first to last session)
+
+==================================================
+Test case 11: Sending the same pasted invite twice asks first; the log is a plain text file
+==================================================
+Message received: 26-12-2026
+
+Input:
+--------------------------------------------------
+Review of Example Platform
+Tuesday, 29 December
+5:00 – 6:00pm
+--------------------------------------------------
+
+Output:
+  Status       : ok
+  Title        : Review of Example Platform
+  Date         : Tue 29-12-2026
+  Start        : 17:00
+  End          : 18:00
+  All-day      : no
+  Venue        : (none)
+  Online link  : (none)
+  Participants : (none)
+  Description  : (none)
+  Notes        : (none)
+
+==================================================
+Test case 12: Sending the same pasted invite twice asks first; the log is a plain text file
+==================================================
+Message received: 26-12-2026
+
+Input:
+--------------------------------------------------
+review of EXAMPLE platform
+
+Tuesday, 29 December
+5:00 –   6:00PM
+--------------------------------------------------
+
+Output:
+  Status       : ok
+  Title        : review of EXAMPLE platform
+  Date         : Tue 29-12-2026
+  Start        : 17:00
+  End          : 18:00
+  All-day      : no
+  Venue        : (none)
+  Online link  : (none)
+  Participants : (none)
+  Description  : (none)
+  Notes        : (none)
+
+==================================================
+Test case 13: Sending the same pasted invite twice asks first; the log is a plain text file
+==================================================
+Message received: 26-12-2026
+
+Input:
+--------------------------------------------------
+Another meeting
+30 December
+3 pm
+--------------------------------------------------
+
+Output:
+  Status       : ok
+  Title        : Another meeting
+  Date         : Wed 30-12-2026
+  Start        : 15:00
+  End          : 16:00
+  All-day      : no
+  Venue        : (none)
+  Online link  : (none)
+  Participants : (none)
+  Description  : (none)
+  Notes        : No end time given; set to 1 hour
+
+==================================================
+Test case 14: A changed time for a title sent before asks first, then updates the same meeting (same ID, next revision)
+==================================================
+Message received: 26-12-2026
+
+Input:
+--------------------------------------------------
+Updated: Discussion on Example bid
+Tuesday, 29 December 2026
+3:15 – 4:15pm
+--------------------------------------------------
+
+Output:
+  Status       : ok
+  Title        : Discussion on Example bid
+  Date         : Tue 29-12-2026
+  Start        : 15:15
+  End          : 16:15
+  All-day      : no
+  Venue        : (none)
+  Online link  : (none)
+  Participants : (none)
+  Description  : (none)
+  Notes        : (none)
+
+==================================================
+Test case 15: Cancel a sent meeting: same invite ID marked cancelled, to the same email IDs; then it is off the list
+==================================================
+Message received: 26-12-2026
+
+Input:
+--------------------------------------------------
+The Example steering committee meeting scheduled for 15 January 2099 at 11 am stands cancelled.
+--------------------------------------------------
+
+Output:
+  Status       : change (Message says the meeting is cancelled)
+  Cancels      : the sent invite titled "Example steering committee"
+
+==================================================
+Test case 16: Numbered list pasted on the page: one meeting per item, the date line above shared
+==================================================
+Message received: 26-12-2026
+
+Input:
+--------------------------------------------------
+23/12/26
+1. PQ Review with Example Head @4:00pm onwards
+--------------------------------------------------
+
+Output:
+  Status       : ok
+  Title        : PQ Review with Example Head
+  Date         : Wed 23-12-2026
+  Start        : 16:00
+  End          : 17:00
+  All-day      : no
+  Venue        : (none)
+  Online link  : (none)
+  Participants : (none)
+  Description  : (none)
+  Notes        : No end time given; set to 1 hour
+
+==================================================
+Test case 17: Numbered list pasted on the page: one meeting per item, the date line above shared
+==================================================
+Message received: 26-12-2026
+
+Input:
+--------------------------------------------------
+23/12/26
+2. Budget review at 11 am, Committee Room
+--------------------------------------------------
+
+Output:
+  Status       : ok
+  Title        : Budget review
+  Date         : Wed 23-12-2026
+  Start        : 11:00
+  End          : 12:00
+  All-day      : no
+  Venue        : Committee Room
+  Online link  : (none)
+  Participants : (none)
+  Description  : (none)
+  Notes        : No end time given; set to 1 hour
+
+==================================================
+Test case 18: Numbered list pasted on the page: one meeting per item, the date line above shared
+==================================================
+Message received: 26-12-2026
+
+Input:
+--------------------------------------------------
+23/12/26
+3) Sync with vendor 6 pm - 6:30 pm
+--------------------------------------------------
+
+Output:
+  Status       : ok
+  Title        : Sync with vendor
+  Date         : Wed 23-12-2026
+  Start        : 18:00
+  End          : 18:30
+  All-day      : no
+  Venue        : (none)
+  Online link  : (none)
+  Participants : (none)
+  Description  : (none)
+  Notes        : (none)
+
+==================================================
+Test case 19: Sample 1: Teams standup with year and AM on start only
+==================================================
+Message received: 18-12-2026
+
+Input:
+--------------------------------------------------
+Standup Update Meeting with DEPT-TEAM-FAQ Chatbot
+Time -  10:30AM-11:30 18 December 2026 Friday
+https://teams.microsoft.com/meet/1000000000001?p=ExampleLinkA1
+--------------------------------------------------
+
+Output:
+  Status       : ok
+  Title        : Standup Update Meeting with DEPT-TEAM-FAQ Chatbot
+  Date         : Fri 18-12-2026
+  Start        : 10:30
+  End          : 11:30
+  All-day      : no
+  Venue        : (none)
+  Online link  : https://teams.microsoft.com/meet/1000000000001?p=ExampleLinkA1
+  Participants : (none)
+  Description  : (none)
+  Notes        : (none)
+
+==================================================
+Test case 20: Sample 2: no year, pm on end only, long Teams link with underscores
+==================================================
+Message received: 18-12-2026
+
+Input:
+--------------------------------------------------
+Meeting on Example Labs
+Thursday, 17 December
+5:00 – 6:00pm
+Join - https://teams.microsoft.com/l/meetup-join/19%3ameeting_EXAMPLEMEETING0000000000%40thread.v2/0?context=%7b%22Tid%22%3a%2200000000-0000-0000-0000-000000000000%22%2c%22Oid%22%3a%2200000000-0000-0000-0000-000000000001%22%7d
+--------------------------------------------------
+
+Output:
+  Status       : ok
+  Title        : Meeting on Example Labs
+  Date         : Thu 17-12-2026
+  Start        : 17:00
+  End          : 18:00
+  All-day      : no
+  Venue        : (none)
+  Online link  : https://teams.microsoft.com/l/meetup-join/19%3ameeting_EXAMPLEMEETING0000000000%40thread.v2/0?context=%7b%22Tid%22%3a%2200000000-0000-0000-0000-000000000000%22%2c%22Oid%22%3a%2200000000-0000-0000-0000-000000000001%22%7d
+  Participants : (none)
+  Description  : (none)
+  Notes        : (none)
+
+==================================================
+Test case 21: Sample 3: physical venue, month-first date
+==================================================
+Message received: 18-12-2026
+
+Input:
+--------------------------------------------------
+Meeting with Ms Asha Verma, JS, Finance
+Wednesday, December 16
+3:00pm – 4:00pm
+Room No. 1234, 6th Floor, Example Bhawan - I, New Delhi, Entry gate 2, Example Road
+--------------------------------------------------
+
+Output:
+  Status       : ok
+  Title        : Meeting with Ms Asha Verma, JS, Finance
+  Date         : Wed 16-12-2026
+  Start        : 15:00
+  End          : 16:00
+  All-day      : no
+  Venue        : Room No. 1234, 6th Floor, Example Bhawan - I, New Delhi, Entry gate 2, Example Road
+  Online link  : (none)
+  Participants : (none)
+  Description  : (none)
+  Notes        : (none)
+
+==================================================
+Test case 22: Sample 4: O/o venue and attendee list
+==================================================
+Message received: 18-12-2026
+
+Input:
+--------------------------------------------------
+Meeting with Acme.AI
+Wednesday, December 30
+12:00pm – 1:00pm
+O/o Director
+Ms Priya Nair, Ms Meera, Mr Ravi, Mr Karan
+--------------------------------------------------
+
+Output:
+  Status       : ok
+  Title        : Meeting with Acme.AI
+  Date         : Wed 30-12-2026
+  Start        : 12:00
+  End          : 13:00
+  All-day      : no
+  Venue        : O/o Director
+  Online link  : (none)
+  Participants : Ms Priya Nair, Ms Meera, Mr Ravi, Mr Karan
+  Description  : (none)
+  Notes        : (none)
+
+==================================================
+Test case 23: One-line invite with DD/MM/YYYY and single time
+==================================================
+Message received: 18-12-2026
+
+Input:
+--------------------------------------------------
+Review meeting on Document Portal RFQ on 22/12/2026 at 3 pm in Main Conference Room
+--------------------------------------------------
+
+Output:
+  Status       : ok
+  Title        : Review meeting on Document Portal RFQ
+  Date         : Tue 22-12-2026
+  Start        : 15:00
+  End          : 16:00
+  All-day      : no
+  Venue        : Main Conference Room
+  Online link  : (none)
+  Participants : (none)
+  Description  : (none)
+  Notes        : No end time given; set to 1 hour
+
+==================================================
+Test case 24: Tomorrow and 24-hour hrs format
+==================================================
+Message received: 18-12-2026
+
+Input:
+--------------------------------------------------
+*VC with Partner Ministry*
+Tomorrow 1500 hrs to 1600 hrs
+https://meet.google.com/abc-defg-hij
+--------------------------------------------------
+
+Output:
+  Status       : ok
+  Title        : VC with Partner Ministry
+  Date         : Sat 19-12-2026
+  Start        : 15:00
+  End          : 16:00
+  All-day      : no
+  Venue        : (none)
+  Online link  : https://meet.google.com/abc-defg-hij
+  Participants : (none)
+  Description  : (none)
+  Notes        : "tomorrow" counted from 18-12-2026 (the day the message was received). If the message came on another day, change "Message received".
+
+==================================================
+Test case 25: Range crossing noon: 11:30 - 1 pm
+==================================================
+Message received: 18-12-2026
+
+Input:
+--------------------------------------------------
+Discussion on Demand System
+5 January
+11:30 - 1 pm
+--------------------------------------------------
+
+Output:
+  Status       : ok
+  Title        : Discussion on Demand System
+  Date         : Tue 05-01-2027
+  Start        : 11:30
+  End          : 13:00
+  All-day      : no
+  Venue        : (none)
+  Online link  : (none)
+  Participants : (none)
+  Description  : (none)
+  Notes        : (none)
+
+==================================================
+Test case 26: Reschedule is not auto-added
+==================================================
+Message received: 18-12-2026
+
+Input:
+--------------------------------------------------
+Meeting with Acme.AI is postponed to 2 January, 3pm
+--------------------------------------------------
+
+Output:
+  Status       : change (Message mentions a reschedule or cancellation)
+
+==================================================
+Test case 27: Invite-like message without a time is flagged
+==================================================
+Message received: 18-12-2026
+
+Input:
+--------------------------------------------------
+Meeting with JS sir on 21 December, timing will be shared
+--------------------------------------------------
+
+Output:
+  Status       : incomplete (No time found)
+
+==================================================
+Test case 28: Ordinary chat is ignored
+==================================================
+Message received: 18-12-2026
+
+Input:
+--------------------------------------------------
+Ok sir, noted. Will share the file by evening.
+--------------------------------------------------
+
+Output:
+  Status       : none
+
+==================================================
+Test case 29: Ordinary chat is ignored
+==================================================
+Message received: 18-12-2026
+
+Input:
+--------------------------------------------------
+Please call me at 9876543210
+--------------------------------------------------
+
+Output:
+  Status       : none
+
+==================================================
+Test case 30: Formal invite with greeting and labelled fields
+==================================================
+Message received: 18-12-2026
+
+Input:
+--------------------------------------------------
+Dear Sir,
+A meeting is scheduled under the chairmanship of the Director, Example Division
+Date: 23.12.2026
+Time: 11:00 AM
+Venue: Conference Room, 4th Floor, Example Bhawan
+--------------------------------------------------
+
+Output:
+  Status       : ok
+  Title        : A meeting is scheduled under the chairmanship of the Director, Example Division
+  Date         : Wed 23-12-2026
+  Start        : 11:00
+  End          : 12:00
+  All-day      : no
+  Venue        : Conference Room, 4th Floor, Example Bhawan
+  Online link  : (none)
+  Participants : (none)
+  Description  : (none)
+  Notes        : No end time given; set to 1 hour
+
+==================================================
+Test case 31: A comma-separated list of names is read as participants, not the venue
+==================================================
+Message received: 18-12-2026
+
+Input:
+--------------------------------------------------
+Budget review, project fund ask - Tentative
+Thursday, 24 December
+4:45 – 5:30pm
+Ravi Kumar, Priya Nair, Meera Iyer, Karan Shah, Asha Verma.
+--------------------------------------------------
+
+Output:
+  Status       : ok
+  Title        : Budget review, project fund ask - Tentative
+  Date         : Thu 24-12-2026
+  Start        : 16:45
+  End          : 17:30
+  All-day      : no
+  Venue        : (none)
+  Online link  : (none)
+  Participants : Ravi Kumar, Priya Nair, Meera Iyer, Karan Shah, Asha Verma
+  Description  : (none)
+  Notes        : (none)
+
+==================================================
+Test case 32: A venue with commas is still a venue
+==================================================
+Message received: 18-12-2026
+
+Input:
+--------------------------------------------------
+Review meeting
+24 December
+3:00pm – 4:00pm
+Conference Room, Example Bhawan, New Delhi
+--------------------------------------------------
+
+Output:
+  Status       : ok
+  Title        : Review meeting
+  Date         : Thu 24-12-2026
+  Start        : 15:00
+  End          : 16:00
+  All-day      : no
+  Venue        : Conference Room, Example Bhawan, New Delhi
+  Online link  : (none)
+  Participants : (none)
+  Description  : (none)
+  Notes        : (none)
+
+==================================================
+Test case 33: Meeting ID and passcode go to the description
+==================================================
+Message received: 22-12-2026
+
+Input:
+--------------------------------------------------
+Review of Example Platform
+Tuesday, 22 December
+5:00 – 6:00pm
+
+Join: https://teams.microsoft.com/meet/1000000000002?p=ExampleLinkB2
+Meeting ID: 100 200 300 400 500
+Passcode: Pass1234
+--------------------------------------------------
+
+Output:
+  Status       : ok
+  Title        : Review of Example Platform
+  Date         : Tue 22-12-2026
+  Start        : 17:00
+  End          : 18:00
+  All-day      : no
+  Venue        : (none)
+  Online link  : https://teams.microsoft.com/meet/1000000000002?p=ExampleLinkB2
+  Participants : (none)
+  Description  : Meeting ID: 100 200 300 400 500
+                 Passcode: Pass1234
+  Notes        : (none)
+
+==================================================
+Test case 34: Title is built from the sentence, never from "Meeting ID:"
+==================================================
+Message received: 22-12-2026
+
+Input:
+--------------------------------------------------
+Sir, this called is set up for tomorrow with Anand from Example Systems to discuss understand their technical capabilities, performance benchmarks and commercial models, and seek inputs on framework.
+
+Date: 22/12/2026
+Time: 12:30 p.m.
+Meeting Link: https://teams.microsoft.com/meet/1000000000003?p=ExampleLinkC3
+Meeting ID: 900 800 700 600 50
+Passcode: Pass5678
+--------------------------------------------------
+
+Output:
+  Status       : ok
+  Title        : Meeting with Anand from Example Systems
+  Date         : Tue 22-12-2026
+  Start        : 12:30
+  End          : 13:30
+  All-day      : no
+  Venue        : (none)
+  Online link  : https://teams.microsoft.com/meet/1000000000003?p=ExampleLinkC3
+  Participants : (none)
+  Description  : Sir, this called is set up for tomorrow with Anand from Example Systems to discuss understand their technical capabilities, performance benchmarks and commercial models, and seek inputs on framework.
+                 Meeting ID: 900 800 700 600 50
+                 Passcode: Pass5678
+  Notes        : The message says "tomorrow" (23-12-2026 counted from 22-12-2026) but also gives the date 22-12-2026. The written date was used; please check.
+                 No end time given; set to 1 hour
+
+==================================================
+Test case 35: "Tomorrow" counts from the received date chosen on the page
+==================================================
+Message received: 21-12-2026
+
+Input:
+--------------------------------------------------
+Call with Partner team tomorrow 3 pm
+--------------------------------------------------
+
+Output:
+  Status       : ok
+  Title        : Call with Partner team
+  Date         : Tue 22-12-2026
+  Start        : 15:00
+  End          : 16:00
+  All-day      : no
+  Venue        : (none)
+  Online link  : (none)
+  Participants : (none)
+  Description  : (none)
+  Notes        : "tomorrow" counted from 21-12-2026 (the day the message was received). If the message came on another day, change "Message received".
+                 No end time given; set to 1 hour
+
+==================================================
+Test case 36: A WhatsApp timestamp gives the received date and is not read as the meeting time
+==================================================
+Message received: 22-12-2026
+
+Input:
+--------------------------------------------------
+[21/12/26, 6:45 PM] Anil PS: Meeting with JS sir tomorrow at 11 am in Room 1012, Example Bhawan
+--------------------------------------------------
+
+Output:
+  Status       : ok
+  Title        : Meeting with JS sir
+  Date         : Tue 22-12-2026
+  Start        : 11:00
+  End          : 12:00
+  All-day      : no
+  Venue        : Room 1012, Example Bhawan
+  Online link  : (none)
+  Participants : (none)
+  Description  : (none)
+  Notes        : "tomorrow" counted from 21-12-2026 (the WhatsApp timestamp). If the message came on another day, change "Message received".
+                 No end time given; set to 1 hour
+
+==================================================
+Test case 37: A WhatsApp timestamp gives the received date and is not read as the meeting time
+==================================================
+Message received: 22-12-2026
+
+Input:
+--------------------------------------------------
+21/12/26, 6:45 pm - Anil PS: Review meeting tomorrow 4:00 – 5:00pm
+--------------------------------------------------
+
+Output:
+  Status       : ok
+  Title        : Review meeting
+  Date         : Tue 22-12-2026
+  Start        : 16:00
+  End          : 17:00
+  All-day      : no
+  Venue        : (none)
+  Online link  : (none)
+  Participants : (none)
+  Description  : (none)
+  Notes        : "tomorrow" counted from 21-12-2026 (the WhatsApp timestamp). If the message came on another day, change "Message received".
+
+==================================================
+Test case 38: A received date set by hand wins over the WhatsApp timestamp
+==================================================
+Message received: 20-12-2026
+
+Input:
+--------------------------------------------------
+[21/12/26, 6:45 PM] Anil PS: Review meeting tomorrow 4 pm
+--------------------------------------------------
+
+Output:
+  Status       : ok
+  Title        : Review meeting
+  Date         : Mon 21-12-2026
+  Start        : 16:00
+  End          : 17:00
+  All-day      : no
+  Venue        : (none)
+  Online link  : (none)
+  Participants : (none)
+  Description  : (none)
+  Notes        : "tomorrow" counted from 20-12-2026 (the day the message was received). If the message came on another day, change "Message received".
+                 No end time given; set to 1 hour
+
+==================================================
+Test case 39: An agenda row with "and" is not a list of participants
+==================================================
+Message received: 22-12-2026
+
+Input:
+--------------------------------------------------
+Review meeting
+24 December
+3:00pm – 4:00pm
+Arrival and Registration of Participants
+--------------------------------------------------
+
+Output:
+  Status       : ok
+  Title        : Review meeting
+  Date         : Thu 24-12-2026
+  Start        : 15:00
+  End          : 16:00
+  All-day      : no
+  Venue        : (none)
+  Online link  : (none)
+  Participants : (none)
+  Description  : Arrival and Registration of Participants
+  Notes        : (none)
+
+==================================================
+Test case 40: An agenda row with "and" is not a list of participants
+==================================================
+Message received: 22-12-2026
+
+Input:
+--------------------------------------------------
+Review meeting
+24 December
+3:00pm – 4:00pm
+Ravi Kumar and Priya Nair
+--------------------------------------------------
+
+Output:
+  Status       : ok
+  Title        : Review meeting
+  Date         : Thu 24-12-2026
+  Start        : 15:00
+  End          : 16:00
+  All-day      : no
+  Venue        : (none)
+  Online link  : (none)
+  Participants : Ravi Kumar and Priya Nair
+  Description  : (none)
+  Notes        : (none)
+
+==================================================
+Test case 41: One-line invite with commas and a bare weekday: Thursday, 1 hour, venue
+==================================================
+Message received: 23-12-2026
+
+Input:
+--------------------------------------------------
+Discussion on Example Platform bid , Thursday 12 PM, CEO Office
+--------------------------------------------------
+
+Output:
+  Status       : ok
+  Title        : Discussion on Example Platform bid
+  Date         : Thu 24-12-2026
+  Start        : 12:00
+  End          : 13:00
+  All-day      : no
+  Venue        : CEO Office
+  Online link  : (none)
+  Participants : (none)
+  Description  : (none)
+  Notes        : "Thursday" taken as Thursday 24-12-2026, counted from 23-12-2026 (the day the message was received). If the message came on another day, change "Message received".
+                 No end time given; set to 1 hour
+
+==================================================
+Test case 42: One-line invite with next Wednesday, 1 hour
+==================================================
+Message received: 23-12-2026
+
+Input:
+--------------------------------------------------
+Review meeting next Wednesday 3 pm
+--------------------------------------------------
+
+Output:
+  Status       : ok
+  Title        : Review meeting
+  Date         : Wed 30-12-2026
+  Start        : 15:00
+  End          : 16:00
+  All-day      : no
+  Venue        : (none)
+  Online link  : (none)
+  Participants : (none)
+  Description  : (none)
+  Notes        : "next Wednesday" taken as Wednesday 30-12-2026, counted from 23-12-2026 (the day the message was received). If the message came on another day, change "Message received".
+                 No end time given; set to 1 hour
+
+==================================================
+Test case 43: One-line invite with abbreviated weekday (Wed) and 1-hour default
+==================================================
+Message received: 23-12-2026
+
+Input:
+--------------------------------------------------
+Sync meeting Wed 11 am
+--------------------------------------------------
+
+Output:
+  Status       : ok
+  Title        : Sync meeting
+  Date         : Wed 23-12-2026
+  Start        : 11:00
+  End          : 12:00
+  All-day      : no
+  Venue        : (none)
+  Online link  : (none)
+  Participants : (none)
+  Description  : (none)
+  Notes        : "Wed" taken as Wednesday 23-12-2026, counted from 23-12-2026 (the day the message was received). If the message came on another day, change "Message received".
+                 No end time given; set to 1 hour
+
+==================================================
+Test case 44: No date at all: title, time and venue still read; the date is left to the person
+==================================================
+Message received: 23-12-2026
+
+Input:
+--------------------------------------------------
+Discussion on Example Platform bid, 12 PM, CEO Office
+--------------------------------------------------
+
+Output:
+  Status       : incomplete (No date found)
+  Title        : Discussion on Example Platform bid
+  Date         : (none found)
+  Start        : 12:00
+  End          : 13:00
+  All-day      : no
+  Venue        : CEO Office
+  Online link  : (none)
+  Participants : (none)
+  Description  : (none)
+  Notes        : No end time given; set to 1 hour
+
+==================================================
+Test case 45: Commas inside a date or a long sentence are not split
+==================================================
+Message received: 23-12-2026
+
+Input:
+--------------------------------------------------
+Meeting with Ravi, Priya and Meera on Friday 4 pm
+--------------------------------------------------
+
+Output:
+  Status       : ok
+  Title        : Meeting with Ravi, Priya and Meera
+  Date         : Fri 25-12-2026
+  Start        : 16:00
+  End          : 17:00
+  All-day      : no
+  Venue        : (none)
+  Online link  : (none)
+  Participants : (none)
+  Description  : (none)
+  Notes        : "Friday" taken as Friday 25-12-2026, counted from 23-12-2026 (the day the message was received). If the message came on another day, change "Message received".
+                 No end time given; set to 1 hour
+
+==================================================
+Test case 46: Commas inside a date or a long sentence are not split
+==================================================
+Message received: 23-12-2026
+
+Input:
+--------------------------------------------------
+Review on December 24, 2026, 3 pm, Room 5
+--------------------------------------------------
+
+Output:
+  Status       : ok
+  Title        : Review
+  Date         : Thu 24-12-2026
+  Start        : 15:00
+  End          : 16:00
+  All-day      : no
+  Venue        : Room 5
+  Online link  : (none)
+  Participants : (none)
+  Description  : (none)
+  Notes        : No end time given; set to 1 hour
+
+==================================================
+Test case 47: WhatsApp list item: number, invisible marks, "@" and "onwards" stay out of the title
+==================================================
+Message received: 23-12-2026
+
+Input:
+--------------------------------------------------
+23/12/26
+1.⁠ ⁠PQ Review with Example Head @4:00pm onwards
+--------------------------------------------------
+
+Output:
+  Status       : ok
+  Title        : PQ Review with Example Head
+  Date         : Wed 23-12-2026
+  Start        : 16:00
+  End          : 17:00
+  All-day      : no
+  Venue        : (none)
+  Online link  : (none)
+  Participants : (none)
+  Description  : (none)
+  Notes        : No end time given; set to 1 hour
+
+==================================================
+Test case 48: Numbered WhatsApp list item: number prefix, time and venue
+==================================================
+Message received: 23-12-2026
+
+Input:
+--------------------------------------------------
+2) Budget review at 3 pm sharp, Committee Room
+--------------------------------------------------
+
+Output:
+  Status       : incomplete (No date found)
+  Title        : Budget review
+  Date         : (none found)
+  Start        : 15:00
+  End          : 16:00
+  All-day      : no
+  Venue        : Committee Room
+  Online link  : (none)
+  Participants : (none)
+  Description  : (none)
+  Notes        : No end time given; set to 1 hour
+
+==================================================
+Test case 49: Agenda: column headings and session rows are never the title
+==================================================
+Message received: 23-12-2026
+
+Input:
+--------------------------------------------------
+Agenda
+Time Session Speaker / Moderator
+04:30 PM – 05:00 PM
+Arrival and Registration of Participants
+05:00 PM – 05:05 PM
+Welcome and Inaugural Remarks Dean, School of Computing
+06:30 PM – 07:00 PM
+Vote of Thanks followed by High Tea
+--------------------------------------------------
+
+Output:
+  Status       : incomplete (No date found)
+  Title        : Agenda
+  Date         : (none found)
+  Start        : 16:30
+  End          : 19:00
+  All-day      : no
+  Venue        : Time Session Speaker / Moderator
+  Online link  : (none)
+  Participants : (none)
+  Description  : Arrival and Registration of Participants
+                 Welcome and Inaugural Remarks Dean, School of Computing Vote of Thanks followed by High Tea
+  Notes        : Times taken from the agenda (first to last session)
+
+==================================================
+Test case 50: "Updated:", "Rescheduled:" and "Postponed:" are not part of the title; the message is read normally
+==================================================
+Message received: 23-12-2026
+
+Input:
+--------------------------------------------------
+Updated: Discussion on Example bid
+Tuesday, 29 December 2026
+3:15 – 4:15pm
+--------------------------------------------------
+
+Output:
+  Status       : ok
+  Title        : Discussion on Example bid
+  Date         : Tue 29-12-2026
+  Start        : 15:15
+  End          : 16:15
+  All-day      : no
+  Venue        : (none)
+  Online link  : (none)
+  Participants : (none)
+  Description  : (none)
+  Notes        : (none)
+
+==================================================
+Test case 51: "Updated:", "Rescheduled:" and "Postponed:" are not part of the title; the message is read normally
+==================================================
+Message received: 23-12-2026
+
+Input:
+--------------------------------------------------
+Rescheduled: Review meeting
+30 December 2026, 4 pm
+--------------------------------------------------
+
+Output:
+  Status       : ok
+  Title        : Review meeting
+  Date         : Wed 30-12-2026
+  Start        : 16:00
+  End          : 17:00
+  All-day      : no
+  Venue        : (none)
+  Online link  : (none)
+  Participants : (none)
+  Description  : (none)
+  Notes        : No end time given; set to 1 hour
+
+==================================================
+Test case 52: "Updated:", "Rescheduled:" and "Postponed:" are not part of the title; the message is read normally
+==================================================
+Message received: 23-12-2026
+
+Input:
+--------------------------------------------------
+Postponed - Budget review on 31 December 2026 at 11 am
+--------------------------------------------------
+
+Output:
+  Status       : ok
+  Title        : Budget review
+  Date         : Thu 31-12-2026
+  Start        : 11:00
+  End          : 12:00
+  All-day      : no
+  Venue        : (none)
+  Online link  : (none)
+  Participants : (none)
+  Description  : (none)
+  Notes        : No end time given; set to 1 hour
+
+==================================================
+Test case 53: "Updated:", "Rescheduled:" and "Postponed:" are not part of the title; the message is read normally
+==================================================
+Message received: 23-12-2026
+
+Input:
+--------------------------------------------------
+Cancelled: Review meeting 30 December 2026 4 pm
+--------------------------------------------------
+
+Output:
+  Status       : change (Message says the meeting is cancelled)
+  Cancels      : the sent invite titled "Review meeting"
+
+==================================================
+Test case 54: Google Calendar copy: comma in the title, names line, Teams boilerplate
+==================================================
+Message received: 23-12-2026
+
+Input:
+--------------------------------------------------
+GPU procurement update, Example Fund ask
+Thursday, 24 December
+1:15 – 2:00pm
+Ravi Kumar, Priya Nair, Meera Iyer, Arun Rao, Deepa Shah
+
+
+Microsoft Teams meeting
+Join:https://teams.microsoft.com/meet/1000000000003?p=ExampleOnly
+Meeting ID:100 200 300 400 500
+Passcode:Pass0000
+--------------------------------------------------
+
+Output:
+  Status       : ok
+  Title        : GPU procurement update, Example Fund ask
+  Date         : Thu 24-12-2026
+  Start        : 13:15
+  End          : 14:00
+  All-day      : no
+  Venue        : (none)
+  Online link  : https://teams.microsoft.com/meet/1000000000003?p=ExampleOnly
+  Participants : Ravi Kumar, Priya Nair, Meera Iyer, Arun Rao, Deepa Shah
+  Description  : Meeting ID:100 200 300 400 500
+                 Passcode:Pass0000
+  Notes        : (none)
+
+==================================================
+Test case 55: A job title after a name goes in brackets; plain names and existing brackets stay as they are
+==================================================
+Message received: 23-12-2026
+
+Input:
+--------------------------------------------------
+Review meeting
+24 December 3 pm
+Ravi Kumar Vice President
+Meera Iyer
+Karan
+Sunil Rao Joint Secretary
+Amit Shah CEO
+Nisha Paul (Director)
+--------------------------------------------------
+
+Output:
+  Status       : ok
+  Title        : Review meeting
+  Date         : Thu 24-12-2026
+  Start        : 15:00
+  End          : 16:00
+  All-day      : no
+  Venue        : (none)
+  Online link  : (none)
+  Participants : Ravi Kumar (Vice President), Meera Iyer, Karan, Sunil Rao (Joint Secretary), Amit Shah (CEO), Nisha Paul (Director)
+  Description  : (none)
+  Notes        : No end time given; set to 1 hour
+
+==================================================
+Test case 56: "O/o ..." at the end of a title is the venue
+==================================================
+Message received: 23-12-2026
+
+Input:
+--------------------------------------------------
+Review of PQ Platform O/o Example Head
+Wednesday, 23 December⋅4:00 – 5:00pm
+Join:https://teams.microsoft.com/meet/1000000000007?p=ExampleOnly
+--------------------------------------------------
+
+Output:
+  Status       : ok
+  Title        : Review of PQ Platform
+  Date         : Wed 23-12-2026
+  Start        : 16:00
+  End          : 17:00
+  All-day      : no
+  Venue        : O/o Example Head
+  Online link  : https://teams.microsoft.com/meet/1000000000007?p=ExampleOnly
+  Participants : (none)
+  Description  : (none)
+  Notes        : (none)
+
+==================================================
+Test case 57: Cancellation messages: held back, with the meeting they are about
+==================================================
+Message received: 23-12-2026
+
+Input:
+--------------------------------------------------
+Cancelled: Quarterly example review
+30 December 2026, 4 pm
+--------------------------------------------------
+
+Output:
+  Status       : change (Message says the meeting is cancelled)
+  Cancels      : the sent invite titled "Quarterly example review"
+
+==================================================
+Test case 58: Cancellation messages: held back, with the meeting they are about
+==================================================
+Message received: 23-12-2026
+
+Input:
+--------------------------------------------------
+The meeting on Budget review scheduled for 31 December 2026 at 11 am stands cancelled.
+--------------------------------------------------
+
+Output:
+  Status       : change (Message says the meeting is cancelled)
+  Cancels      : the sent invite titled "Budget review"
+
+==================================================
+Test case 59: Cancellation messages: held back, with the meeting they are about
+==================================================
+Message received: 23-12-2026
+
+Input:
+--------------------------------------------------
+Budget review - cancelled
+--------------------------------------------------
+
+Output:
+  Status       : change (Message says the meeting is cancelled)
+  Cancels      : the sent invite titled "Budget review"
+
+==================================================
+Test case 60: Cancellation messages: held back, with the meeting they are about
+==================================================
+Message received: 23-12-2026
+
+Input:
+--------------------------------------------------
+Meeting with Acme.AI is postponed to 2 January, 3pm
+--------------------------------------------------
+
+Output:
+  Status       : change (Message mentions a reschedule or cancellation)

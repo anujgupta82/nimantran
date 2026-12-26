@@ -19,6 +19,8 @@ const WEEKDAY_INDEX = { sun: 0, mon: 1, tue: 2, wed: 3, thu: 4, fri: 5, sat: 6 }
 const WEEKDAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 const INVITE_WORDS = /\b(meeting|meet|vc|video ?conference|call|discussion|review|join|invite|scheduled|venue|session|presentation|demo|workshop|standup|stand-up|briefing)\b/i;
+const CHANGE_PREFIX_RE = /^\s*(?:updated?|rescheduled|re-scheduled|postponed|preponed|revised|changed|modified|new time|time changed)\s*[:\-–]\s*/i;
+const CANCEL_RE = /\b(cancel+ed|cancel+ation|stands cancel+ed|called off)\b/i;
 const CHANGE_WORDS = /\b(postponed|preponed|rescheduled|re-scheduled|cancel+ed|cancel+ation|deferred|stands cancel+ed|shifted to|changed to|revised time|new time)\b/i;
 const GREETING_RE = /^((dear|respected|hi|hello|greetings|good (morning|afternoon|evening))\b.{0,30}|(sir|madam|ma'am|all|team|sir\s*\/\s*madam)[\s,!.]*|(regards|thanks|thank you|warm regards|best regards|with regards)[\s,!.]*)$/i;
 const TITLE_WORDS = new RegExp(INVITE_WORDS.source.slice(0, -3) + '|invitation|invited|address|lecture|talk|seminar|webinar|conference|summit|conclave|event|launch|inaugura\\w*|consultation|hearing)\\b', 'i');
@@ -230,6 +232,7 @@ function cleanTitle(s) {
   return t
     .replace(/^\s*(\d{1,2}[.)]|[-*•▪●◦])\s+/, '')                       // list number or bullet: "1. ", "2) ", "• "
     .replace(/^\s*(subject|sub|title|agenda|meeting invite|invitation)\s*[:\-]\s*/i, '')
+    .replace(CHANGE_PREFIX_RE, '')                                          // "Updated:", "Rescheduled:", "Postponed:" 
     .replace(/\s*@\s*(onwards?)?\s*$/i, '')                              // "@4:00pm onwards" once the time is gone
     .replace(/\s+(onwards?|sharp)\s*$/i, '')
     .replace(/\s+(on|at|from|dated|scheduled)\s*[,\-:]?\s*$/i, '')
@@ -295,6 +298,26 @@ function venuePhrase(l) {
   return null;
 }
 // One line listing people: "Ravi Kumar, Priya Nair, Meera Iyer." (2+ names, no place words)
+// "Ravi Kumar Vice President" -> "Ravi Kumar (Vice President)": a job title after a name goes in brackets
+const ROLE_RE = new RegExp('^(.*?[A-Za-z].*?)\\s+(' +
+  '(?:(?:additional|addl\\.?|joint|deputy|under|vice|executive|managing|chief|senior|sr\\.?|principal|associate|assistant|asst\\.?|general|technical|programme|program|project|national|regional|state)\\s+)*' +
+  '(?:president|director|secretary|manager|head|officer|advisor|adviser|consultant|scientist(?:\\s+[a-h])?|dean|professor|founder|minister|chairman|chairperson|lead|engineer|analyst|commissioner|registrar|controller|coordinator|partner|ceo|coo|cto|cfo|ciso|md|js|as|ds|dg|ddg|adg|osd|gm|agm|dgm)' +
+  ')\\s*$', 'i');
+function withRole(name) {
+  const n = name.trim();
+  if (/\(.*\)\s*$/.test(n)) return n;
+  const m = n.match(ROLE_RE);
+  return m && m[1].trim().split(/\s+/).length <= 4 ? `${m[1].trim()} (${m[2].trim()})` : n;
+}
+function withRoles(list) { return list.split(/\s*,\s*/).map(withRole).join(', '); }
+
+// lines that Teams, Zoom, Meet or Webex put in every invite: never a title, never a venue
+const PLATFORM_LINE_RE = /^\s*(microsoft teams( meeting)?|join (zoom|webex|teams|the) meeting|join with google meet|google meet joining info|join on your computer.*|zoom meeting|webex meeting|join microsoft teams meeting|click here to join the meeting)\s*:?\s*$/i;
+
+// column headings of an agenda or schedule table ("Time Session Speaker / Moderator"): never a title
+const RANGE_LINE_RE = /\d{1,2}(?:[:.]\d{2})?\s*(?:a\.?\s?m\.?|p\.?\s?m\.?)?\s*(?:-|–|—|to)\s*\d{1,2}(?:[:.]\d{2})?\s*(?:a\.?\s?m|p\.?\s?m|hrs?)?/i;
+const TABLE_HEADER_RE = /^(?:\s*(?:time|timing|timings|session|sessions|speaker|speakers|moderator|moderators|topic|topics|venue|date|day|s\.?\s?no\.?|sl\.?\s?no\.?|name|designation|duration|remarks|activity|activities|programme|program|details|particulars|chair|chairperson|by|and|[\/&|,\-]))+\s*$/i;
+
 function isNameList(line) {
   const l = line.trim().replace(/[.;]+$/, '');
   if (LOCATION_RE.test(l) || /\d/.test(l) || TITLE_WORDS.test(l) || AGENDA_ROW_RE.test(l)) return false;
@@ -302,13 +325,13 @@ function isNameList(line) {
   if (/\b(of|the|for|with|to|on|by|at|in|from|via|registration|participants|arrival|break|lunch|dinner|session|agenda|thanks)\b/i.test(l)) return false;
   const parts = l.split(/\s*(?:,|;|\band\b|&)\s*/).filter(Boolean);
   if (parts.length < 2) return false;
-  const NAME = /^(?:(?:ms|mr|mrs|dr|shri|smt|prof|sh)\.?\s+)?[A-Z][A-Za-z.'-]*(?:\s+[A-Za-z][A-Za-z.'-]*){0,3}$/;
+  const NAME = /^(?:(?:ms|mr|mrs|dr|shri|smt|prof|sh)\.?\s+)?[A-Z][A-Za-z.'-]*(?:\s+(?:[A-Z][A-Za-z.'-]*|de|da|van|von|bin|binti)){0,3}$/;
   return parts.every((p) => NAME.test(p));
 }
 
 // 3+ consecutive short lines that look like names (e.g. a list of people to attend)
 function namesBlock(lines) {
-  const nameLike = (l) => /^[A-Za-z][A-Za-z.' ]*$/.test(l) && l.split(/\s+/).length <= 4
+  const nameLike = (l) => /^[A-Za-z][A-Za-z.' ]*(\([A-Za-z.' ]+\))?$/.test(l) && l.replace(/\(.*\)/, '').trim().split(/\s+/).length <= 4
     && !/\b(and|of|by|the|for|with|to|on|at|in|regards|thanks|agenda|time|session)\b/i.test(l);
   for (let i = 0; i < lines.length; i++) {
     let j = i;
@@ -396,7 +419,20 @@ function parse(rawText, opts = {}) {
     .map((l) => l.replace(/((?:\d\s*(?:a\.?\s?m|p\.?\s?m|hrs?)\.?)|\d[:.]\d{2})\s*(onwards?|sharp)\b/gi, '$1'))
     .map(splitCommaLine).join('\n');
 
-  if (CHANGE_WORDS.test(noUrl)) {
+  const withoutPrefix = noUrl.split('\n').map((l) => l.replace(CHANGE_PREFIX_RE, '')).join('\n');
+  if (CHANGE_WORDS.test(withoutPrefix)) {
+    // a cancellation: say which meeting, so the page can offer to cancel the invite sent for it
+    if (CANCEL_RE.test(withoutPrefix)) {
+      const first = withoutPrefix.split('\n').map((l) => l.trim()).find((l) => l && !GREETING_RE.test(l)) || '';
+      let t = first.replace(/^\s*(?:cancel+ed|cancel+ation|called off)\s*[:\-–]\s*/i, '')
+        .replace(/\s*[-–,:]?\s*\(?\b(?:is|has been|have been|stands|stand|now|hereby|is hereby)?\s*(?:cancel+ed|called off)\b.*$/i, '');
+      t = removeDateTime(t).replace(/\s+/g, ' ').trim()
+        .replace(/^(?:the\s+)?(?:meeting|vc|call|session)\s+(?:on|of|for|regarding|about)\s+/i, '')
+        .replace(/\s+(?:scheduled|fixed|planned|to be held|which was scheduled)(?:\s+(?:for|on|at))?\s*$/i, '');
+      t = cleanTitle(cleanTitle(t).replace(/\s+(?:scheduled|fixed|planned|to be held)(?:\s+(?:for|on|at))?\s*$/i, ''))
+        .replace(/^the\s+/i, '').replace(/^(\S+\s+\S+.*?)\s+(?:meeting|vc|call)$/i, '$1'); // "Review meeting" stays whole
+      return { status: 'change', cancel: true, title: t || null, reason: 'Message says the meeting is cancelled' };
+    }
     return { status: 'change', reason: 'Message mentions a reschedule or cancellation' };
   }
 
@@ -462,16 +498,24 @@ function parse(rawText, opts = {}) {
   let titleDerived = false;
   if (!title) {
     const cands = [];
-    for (let i = 0; i < lines.length && cands.length < 6; i++) {
+    // an agenda: the title comes from above the first session ("Agenda"), never from a session row
+    const firstRow = timeHit && timeHit.agenda
+      ? lines.findIndex((l) => RANGE_LINE_RE.test(l) || /^\s*\d{1,2}[:.]\d{2}\s*(?:a\.?\s?m|p\.?\s?m|hrs?)?\b/i.test(l)) : -1;
+    const lastLine = firstRow > 0 ? firstRow : lines.length;
+    for (let i = 0; i < lastLine && cands.length < 6; i++) {
       const l = lines[i];
-      if (GREETING_RE.test(l) || (names && i >= names.from && i < names.to) || isNameList(l) || DETAIL_LABEL_RE.test(l)) continue;
+      if (TABLE_HEADER_RE.test(l)) continue;
+      if (GREETING_RE.test(l) || (names && i >= names.from && i < names.to) || isNameList(l) || DETAIL_LABEL_RE.test(l) || PLATFORM_LINE_RE.test(l)) continue;
       const rest = removeDateTime(l);
       if (meaningfulRest(rest).replace(/\s/g, '').length < 3) continue;
       cands.push({ i, rest: rest.trim(), prose: isProse(l) || l.length > 90 });
     }
     // prefer a short line that says what the event is ("Meeting...", "Invitation to..."), then any short line;
     // a long sentence is turned into a short title
-    const pick = cands.find((c) => !c.prose && TITLE_WORDS.test(c.rest)) || cands.find((c) => !c.prose) || cands[0];
+    // a short line that names a place ("Conference Room", "Committee Hall") is the venue, not the title,
+    // unless nothing else is left
+    const placeOnly = (c) => LOCATION_RE.test(c.rest) && c.rest.split(/\s+/).length <= 4 && !/\b(meeting|review|discussion|call|session|sync|workshop|training|presentation|interview)\b/i.test(c.rest);
+    const pick = cands.find((c) => !c.prose && !placeOnly(c) && TITLE_WORDS.test(c.rest)) || cands.find((c) => !c.prose && !placeOnly(c)) || cands.find((c) => !c.prose) || cands[0];
     if (pick) {
       if (pick.prose) {
         title = cleanTitle(titleFromProse(pick.rest));
@@ -485,6 +529,9 @@ function parse(rawText, opts = {}) {
   let inlineVenue = null;
   const iv = title.match(/^(.{6,}?)\s+(?:in|at|venue)\s*[:\-]?\s+(.+)$/i);
   if (iv && LOCATION_RE.test(iv[2]) && !isProse(iv[2])) { title = cleanTitle(iv[1]); inlineVenue = cleanLocation(iv[2]); }
+  // "Review of PQ Platform O/o P&CEO": the office at the end of a title is the venue
+  const oo = !inlineVenue && title.match(/^(.{6,}?)[\s,\-–]+((?:in\s+|at\s+)?(?:the\s+)?(?:O\/o|Office of)\s+.+)$/i);
+  if (oo) { title = cleanTitle(oo[1]); inlineVenue = cleanLocation(oo[2].replace(/^(in|at)\s+(the\s+)?/i, '')); }
   if (title.length > 150) title = title.slice(0, 147) + '...';
 
   const locParts = []; // { text, tier }: 3 = labelled "Venue:", 2 = "at <place>" in a sentence, 1 = a line naming a place
@@ -492,7 +539,7 @@ function parse(rawText, opts = {}) {
   const others = [];
   if (names) attendees.push(lines.slice(names.from, names.to).join(', '));
   lines.forEach((l, i) => {
-    if ((i === titleIdx && !titleDerived) || GREETING_RE.test(l) || (names && i >= names.from && i < names.to)) return;
+    if ((i === titleIdx && !titleDerived) || GREETING_RE.test(l) || PLATFORM_LINE_RE.test(l) || (names && i >= names.from && i < names.to)) return;
     if (i === titleIdx && titleDerived) { others.push(l); return; }
     if (DETAIL_LABEL_RE.test(l) && !/^\s*(venue|location|place|address|participants|attendees|members)\b/i.test(l)) {
       if (meaningfulRest(removeDateTime(l)).length && !/^\s*(date|time|timing|day|when|join(ing)?(\s*link)?|link|url|meeting\s*link)\b/i.test(l)) others.push(l);
@@ -524,6 +571,7 @@ function parse(rawText, opts = {}) {
   const physical = uniq.join(', ') || null;
   return {
     status: noDate ? 'incomplete' : 'ok',
+    endGiven: Boolean(!allDay && timeHit && timeHit.explicitEnd),
     ...(noDate ? { reason: 'No date found', noDate: true } : {}),
     title,
     start,
@@ -534,7 +582,7 @@ function parse(rawText, opts = {}) {
     link,
     otherLinks,
     platform: platformOf(link),
-    attendees: attendees.join('; ') || null,
+    attendees: attendees.map(withRoles).join('; ') || null,
     notes: others,
     // everything not placed in another field, for the Description box
     description: describeOthers(others, otherLinks),
@@ -560,4 +608,21 @@ function describeWhen(start, end, allDay) {
   return `${s.weekday} ${s.date}, ${s.time}–${e.time} IST`;
 }
 
-module.exports = { parse, fmtIST, describeWhen, istToDate };
+/**
+ * A numbered list of meetings ("1. Budget review 11 am", "2) PQ review @4 pm") -> one text per item.
+ * Lines above the list (a date like "23/12/26", "Meetings tomorrow:") go with every item.
+ * Returns [text] unchanged unless there are 2+ numbered items that each have a time.
+ */
+function splitNumbered(text) {
+  const lines = String(text || '').replace(/[\u200c\u200d\u2060\ufeff]/g, '').split(/\r?\n/);
+  const ITEM = /^\s*\d{1,2}\s*[.)]\s+\S/;
+  const starts = lines.map((l, i) => (ITEM.test(l) ? i : -1)).filter((i) => i >= 0);
+  if (starts.length < 2) return [text];
+  const head = lines.slice(0, starts[0]).join('\n').trim();
+  const items = starts.map((st, k) => lines.slice(st, k + 1 < starts.length ? starts[k + 1] : lines.length).join('\n').trim());
+  const HAS_TIME = /\d\s*(?:a\.?\s?m|p\.?\s?m|hrs?)\b|\b\d{1,2}[:.]\d{2}\b|\bnoon\b/i;
+  if (!items.every((t) => HAS_TIME.test(t))) return [text];
+  return items.map((t) => (head ? head + '\n' + t : t));
+}
+
+module.exports = { splitNumbered, parse, fmtIST, describeWhen, istToDate };

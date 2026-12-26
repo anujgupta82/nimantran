@@ -25,9 +25,44 @@ const clean = (s) => String(s || '').replace(/[\t\r\n]+/g, ' ').trim();
 // India time, readable in TextEdit and still a valid date: 2026-12-22T11:39:50+05:30
 function nowIST() { return new Date(Date.now() + 330 * 60000).toISOString().slice(0, 19) + '+05:30'; }
 
-function record({ fp, when, title, to, uid = '', seq = 0, start = '', end = '' }) {
+function record({ fp, when, title, to, uid = '', seq = 0, start = '', end = '', cancelled = false }) {
   if (!fs.existsSync(FILE)) fs.writeFileSync(FILE, HEADER);
-  fs.appendFileSync(FILE, [nowIST(), fp || '-', clean(when), clean(title), to.join(', '), clean(uid), String(seq), clean(start), clean(end)].join('\t') + '\n');
+  const cols = [nowIST(), fp || '-', clean(when), clean(title), to.join(', '), clean(uid), String(seq), clean(start), clean(end)];
+  if (cancelled) cols.push('cancelled');
+  fs.appendFileSync(FILE, cols.join('\t') + '\n');
+}
+
+// The latest line for each invite ID, newest first: { at, when, title, to, uid, seq, start, end, cancelled }
+function latestByUid() {
+  const seen = new Map();
+  for (const p of rows()) {
+    if (p.length < 9 || !p[5]) continue;
+    seen.set(p[5], { at: p[0], when: p[2], title: p[3], to: p[4], uid: p[5], seq: Number(p[6]) || 0, start: p[7], end: p[8], cancelled: p[9] === 'cancelled' });
+  }
+  return [...seen.values()].reverse();
+}
+const isCancelled = (uid) => { const l = latestByUid().find((x) => x.uid === uid); return Boolean(l && l.cancelled); };
+
+// The same meeting (title, start and end) already sent and not cancelled: a resend of it
+function findSameActive({ title, start, end }) {
+  const key = titleKey(title);
+  return latestByUid().find((x) => !x.cancelled && titleKey(x.title) === key && x.start === start && x.end === end) || null;
+}
+const uidUsed = (uid) => latestByUid().some((x) => x.uid === uid);
+
+// Invites still on calendars that a cancellation could take off: not cancelled, not long past
+function cancellable({ pastDays = 1 } = {}) {
+  const since = Date.now() - pastDays * 864e5;
+  return latestByUid().filter((x) => !x.cancelled && Date.parse(x.end || x.start) >= since)
+    .sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
+}
+// The sent invite a "Cancelled: <title>" message is about (same title; the next one coming up, else the latest)
+function findForCancel(title) {
+  const key = titleKey(title);
+  if (!key) return null;
+  // the same title, or the sent title found as whole words inside the message's
+  const hits = cancellable().filter((x) => { const k = titleKey(x.title); return k && (k === key || ` ${key} `.includes(` ${k} `) || ` ${k} `.includes(` ${key} `)); });
+  return hits[0] || null;
 }
 
 function rows() {
@@ -52,7 +87,7 @@ function findEarlier({ title, start, end, days = 30 }) {
   if (!key) return null;
   const since = Date.now() - days * 864e5;
   const hit = rows().reverse().find((p) => p.length >= 9 && p[5] && titleKey(p[3]) === key && Date.parse(p[0]) >= since);
-  if (!hit) return null;
+  if (!hit || isCancelled(hit[5])) return null; // a cancelled meeting is not updated: a new invite is sent
   const [at, , when, t, to, uid, seq, s, e] = hit;
   if (s === start && e === end) return null; // the same meeting, not an update
   return { at, when, title: t, to, uid, seq: Number(seq) || 0, start: s, end: e };
@@ -66,4 +101,16 @@ function find(fp) {
     .reverse(); // newest first
 }
 
-module.exports = { fingerprint, record, find, findEarlier, titleKey, FILE };
+// The details of each invite as last sent, by invite ID, so an update can keep what the new message leaves out
+const DETAILS = path.join(path.dirname(FILE), 'sent-details.json');
+const DETAIL_KEYS = ['title', 'allDay', 'date', 'start', 'end', 'venue', 'link', 'participants', 'description', 'organiserName'];
+function readDetails() { try { return JSON.parse(fs.readFileSync(DETAILS, 'utf8')); } catch { return {}; } }
+function saveDetails(uid, m) {
+  if (!uid) return;
+  const all = readDetails();
+  all[uid] = Object.fromEntries(DETAIL_KEYS.map((k) => [k, m[k] ?? '']));
+  fs.writeFileSync(DETAILS, JSON.stringify(all, null, 2));
+}
+function details(uid) { return readDetails()[uid] || null; }
+
+module.exports = { fingerprint, record, find, findEarlier, titleKey, saveDetails, details, cancellable, findForCancel, findSameActive, uidUsed, latestByUid, FILE, DETAILS };

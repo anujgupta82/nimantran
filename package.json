@@ -1,13 +1,14 @@
 {
   "name": "nimantran",
-  "version": "1.10.2",
+  "version": "1.13.0",
   "license": "MIT",
   "description": "Nimantran: paste a meeting message (text, PDF or Word) and send it as a proper calendar invite through Mac Mail. Runs locally on your Mac.",
   "main": "src/index.js",
   "private": true,
   "scripts": {
     "start": "node src/index.js",
-    "test": "node --test test/*.test.js"
+    "test": "node --test test/*.test.js",
+    "test-cases": "node scripts/dump-test-cases.js"
   },
   "engines": {
     "node": ">=20"

@@ -193,7 +193,7 @@ test('An agenda row with "and" is not a list of participants', () => {
   assert.equal(q.attendees, 'Ravi Kumar and Priya Nair');
 });
 
-test('One-line invite with commas and a bare weekday: title, next Thursday, 1 hour, venue', () => {
+test('One-line invite with commas and a bare weekday: Thursday, 1 hour, venue', () => {
   const ref = new Date('2026-12-23T05:26:00Z'); // Wed 23-12-2026, 10:56 IST
   const r = parse('Discussion on Example Platform bid , Thursday 12 PM, CEO Office', { ref });
   assert.equal(r.status, 'ok');
@@ -202,11 +202,22 @@ test('One-line invite with commas and a bare weekday: title, next Thursday, 1 ho
   assert.equal(r.end.toISOString(), '2026-12-24T07:30:00.000Z');
   assert.equal(r.physicalLocation, 'CEO Office');
   assert.match(r.warnings.join(' '), /"Thursday" taken as Thursday 24-12-2026/);
-  // "next" skips today; a weekday that is today means today
-  assert.equal(parse('Review meeting next Wednesday 3 pm', { ref }).start.toISOString(), '2026-12-30T09:30:00.000Z');
-  assert.equal(parse('Sync meeting Wed 11 am', { ref }).start.toISOString(), '2026-12-23T05:30:00.000Z');
+  assert.match(r.warnings.join(' '), /No end time given; set to 1 hour/);
 });
 
+test('One-line invite with next Wednesday, 1 hour', () => {
+  const r = parse('Review meeting next Wednesday 3 pm', { ref: new Date('2026-12-23T05:26:00Z') });
+  assert.equal(r.title, 'Review meeting');
+  assert.equal(r.start.toISOString(), '2026-12-30T09:30:00.000Z'); // "next" skips today: Wed 30-12, 15:00 IST
+  assert.equal(r.end.toISOString(), '2026-12-30T10:30:00.000Z');
+});
+
+test('One-line invite with abbreviated weekday (Wed) and 1-hour default', () => {
+  const r = parse('Sync meeting Wed 11 am', { ref: new Date('2026-12-23T05:26:00Z') });
+  assert.equal(r.title, 'Sync meeting');
+  assert.equal(r.start.toISOString(), '2026-12-23T05:30:00.000Z'); // a weekday that is today means today
+  assert.equal(r.end.toISOString(), '2026-12-23T06:30:00.000Z');
+});
 test('No date at all: title, time and venue still read; the date is left to the person', () => {
   const r = parse('Discussion on Example Platform bid, 12 PM, CEO Office', { ref: new Date('2026-12-23T05:26:00Z') });
   assert.equal(r.status, 'incomplete');
@@ -227,7 +238,67 @@ test('WhatsApp list item: number, invisible marks, "@" and "onwards" stay out of
   assert.equal(r.title, 'PQ Review with Example Head');
   assert.equal(r.start.toISOString(), '2026-12-23T10:30:00.000Z'); // 16:00 IST
   assert.equal(r.end.toISOString(), '2026-12-23T11:30:00.000Z');
+});
+
+test('Numbered WhatsApp list item: number prefix, time and venue', () => {
   const s = parse('2) Budget review at 3 pm sharp, Committee Room', { ref: new Date('2026-12-23T05:31:00Z') });
+  assert.equal(s.status, 'incomplete');
   assert.equal(s.title, 'Budget review');
   assert.equal(s.physicalLocation, 'Committee Room');
+});
+
+test('Agenda: column headings and session rows are never the title', () => {
+  const t = 'Agenda\nTime Session Speaker / Moderator\n04:30 PM – 05:00 PM\nArrival and Registration of Participants\n05:00 PM – 05:05 PM\nWelcome and Inaugural Remarks Dean, School of Computing\n06:30 PM – 07:00 PM\nVote of Thanks followed by High Tea';
+  const r = parse(t, { ref: new Date('2026-12-23T05:31:00Z') });
+  assert.equal(r.status, 'incomplete');
+  assert.equal(r.title, 'Agenda');
+});
+
+test('"Updated:", "Rescheduled:" and "Postponed:" are not part of the title; the message is read normally', () => {
+  const ref = new Date('2026-12-23T05:31:00Z');
+  const u = parse('Updated: Discussion on Example bid\nTuesday, 29 December 2026\n3:15 – 4:15pm', { ref });
+  assert.equal(u.status, 'ok'); assert.equal(u.title, 'Discussion on Example bid');
+  assert.equal(parse('Rescheduled: Review meeting\n30 December 2026, 4 pm', { ref }).title, 'Review meeting');
+  assert.equal(parse('Postponed - Budget review on 31 December 2026 at 11 am', { ref }).title, 'Budget review');
+  assert.equal(parse('Cancelled: Review meeting 30 December 2026 4 pm', { ref }).status, 'change'); // still held back
+});
+
+test('Google Calendar copy: comma in the title, names line, Teams boilerplate', () => {
+  const text = 'GPU procurement update, Example Fund ask\nThursday, 24 December\n1:15 – 2:00pm\nRavi Kumar, Priya Nair, Meera Iyer, Arun Rao, Deepa Shah\n\n\nMicrosoft Teams meeting\nJoin:https://teams.microsoft.com/meet/1000000000003?p=ExampleOnly\nMeeting ID:100 200 300 400 500\nPasscode:Pass0000';
+  const r = parse(text, { ref: new Date('2026-12-23T06:56:00Z') });
+  assert.equal(r.title, 'GPU procurement update, Example Fund ask');
+  assert.equal(r.attendees, 'Ravi Kumar, Priya Nair, Meera Iyer, Arun Rao, Deepa Shah');
+  assert.equal(r.description, 'Meeting ID:100 200 300 400 500\nPasscode:Pass0000');
+  assert.equal(r.start.toISOString(), '2026-12-24T07:45:00.000Z'); // 13:15 IST
+});
+
+test('A job title after a name goes in brackets; plain names and existing brackets stay as they are', () => {
+  const r = parse('Review meeting\n24 December 3 pm\nRavi Kumar Vice President\nMeera Iyer\nKaran\nSunil Rao Joint Secretary\nAmit Shah CEO\nNisha Paul (Director)', { ref: new Date('2026-12-23T06:00:00Z') });
+  assert.equal(r.attendees, 'Ravi Kumar (Vice President), Meera Iyer, Karan, Sunil Rao (Joint Secretary), Amit Shah (CEO), Nisha Paul (Director)');
+});
+
+test('"O/o ..." at the end of a title is the venue', () => {
+  const r = parse('Review of PQ Platform O/o Example Head\nWednesday, 23 December⋅4:00 – 5:00pm\nJoin:https://teams.microsoft.com/meet/1000000000007?p=ExampleOnly', { ref: new Date('2026-12-23T06:07:00Z') });
+  assert.equal(r.title, 'Review of PQ Platform');
+  assert.equal(r.physicalLocation, 'O/o Example Head');
+});
+
+test('Cancellation messages: held back, with the meeting they are about', () => {
+  const ref = new Date('2026-12-23T06:00:00Z');
+  for (const [t, title] of [
+    ['Cancelled: Quarterly example review\n30 December 2026, 4 pm', 'Quarterly example review'],
+    ['The meeting on Budget review scheduled for 31 December 2026 at 11 am stands cancelled.', 'Budget review'],
+    ['Budget review - cancelled', 'Budget review'],
+  ]) {
+    const r = parse(t, { ref });
+    assert.equal(r.status, 'change'); assert.equal(r.cancel, true); assert.equal(r.title, title);
+  }
+  assert.ok(!parse('Meeting with Acme.AI is postponed to 2 January, 3pm', { ref }).cancel);
+});
+
+test('Numbered list: split only when there are 2+ items that each have a time', () => {
+  const { splitNumbered } = require('../src/parser');
+  assert.equal(splitNumbered('23/12/26\n1. Review at 11 am\n2. Sync at 4 pm').length, 2);
+  assert.equal(splitNumbered('23/12/26\n1. Review at 11 am\n2. Bring the report').length, 1);
+  assert.equal(splitNumbered('1. Review at 11 am').length, 1);
 });

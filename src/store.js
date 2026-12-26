@@ -16,7 +16,9 @@ const DEFAULT_BOOK = {
   // { id, name, members: [email], builtIn? }  "My IDs" is pre-selected when the page opens
   groups: [{ id: MY_IDS, name: 'My IDs', members: [], builtIn: true }],
   // sendFrom: the Mail account last used; reviewInMail: open in Mail instead of sending straight away
-  settings: { organiserName: '', organiserEmail: '', sendFrom: '', reviewInMail: false },
+  // replaceDomains: calendars that add an update as a second meeting (seen with .gov mail): for these the old invite
+  // is cancelled and a new one sent, instead of an in-place update
+  settings: { organiserName: '', organiserEmail: '', sendFrom: '', reviewInMail: false, replaceDomains: 'gov.in, nic.in' },
 };
 
 function load() {
@@ -103,6 +105,7 @@ module.exports = {
     }
     if (s.sendFrom != null) book.settings.sendFrom = norm(s.sendFrom);
     if (s.reviewInMail != null) book.settings.reviewInMail = Boolean(s.reviewInMail);
+    if (s.replaceDomains != null) book.settings.replaceDomains = String(s.replaceDomains).toLowerCase().split(/[\s,;]+/).map((d) => d.replace(/^[@.]+/, '')).filter(Boolean).join(', ');
     save();
   },
   // Called after an invite is sent: new IDs join the address book, and usage counts go up.

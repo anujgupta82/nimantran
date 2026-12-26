@@ -114,6 +114,7 @@
   </div>
   <div class="spacer"></div>
   <span class="pill" id="senderPill">Sending: …</span>
+  <button onclick="openPanel('sent')">Sent invites</button>
   <button onclick="openPanel('ids')">Email IDs &amp; groups</button>
   <button onclick="openPanel('settings')">Settings</button>
 </header>
@@ -137,6 +138,7 @@
       <input type="file" id="fileInput" multiple accept=".pdf,.docx,.txt" class="hidden">
       <div class="files" id="files"></div>
       <div class="status" id="readStatus"></div>
+      <div class="status warn hidden" id="cancelBox"></div>
       <div class="line">
         <button class="light" onclick="readNow(true)">Read again</button>
         <button class="plain" onclick="clearAll()">Clear everything</button>
@@ -206,7 +208,7 @@
   <div class="what" id="sentWhat"></div>
   <div class="meta" id="sentWhen"></div>
   <div class="meta" id="sentTo"></div>
-  <div class="meta" id="sentFrom"></div>
+  <div class="meta" id="sentFrom" style="white-space:pre-line"></div>
   <div class="btns">
     <button class="big" id="sentNew" onclick="closeSent(true)">Start a new invite</button>
     <button class="big light" onclick="closeSent(false)">Close</button>
@@ -227,12 +229,14 @@
     <button data-tab="ids" onclick="showTab('ids')">Email IDs</button>
     <button data-tab="groups" onclick="showTab('groups')">Groups</button>
     <button data-tab="settings" onclick="showTab('settings')">Settings</button>
+    <button data-tab="sent" onclick="showTab('sent')">Sent invites</button>
     <span style="flex:1"></span>
     <button class="plain" onclick="closePanel()">Close ✕</button>
   </div>
   <div id="tab-ids"></div>
   <div id="tab-groups" class="hidden"></div>
   <div id="tab-settings" class="hidden"></div>
+  <div id="tab-sent" class="hidden"></div>
   <div class="status" id="panelStatus"></div>
 </div>
 
@@ -249,6 +253,7 @@ let meetings = [];      // results of the last read
 let current = 0;        // which meeting is shown
 let original = '';      // text that goes into the invite notes
 const edited = new Set(); // fields the user changed by hand (not overwritten by a re-read)
+let endAuto = false;    // the end time was not in the message: set to 1 hour (an update keeps the earlier length instead)
 
 // ---------- helpers ----------
 function el(tag, attrs = {}, ...kids) {
@@ -311,7 +316,7 @@ function askUpdate(e) {
     $('askText').replaceChildren(
       el('p', {}, 'An invite with the same title was sent earlier at a different time:'),
       el('p', {}, el('b', {}, earlierText(e))),
-      el('p', {}, el('b', {}, 'Update that meeting'), ': calendars move the meeting to the new date and time. Use this when the meeting was rescheduled.'),
+      el('p', {}, el('b', {}, 'Update that meeting'), ': calendars move the meeting to the new date and time. Anything this message leaves out (venue, link, participants, description, and the length if no end time is given) is kept from the earlier invite. For .gov addresses the old invite is cancelled and a new one sent, so their calendars show only the new one. Use this when the meeting was rescheduled.'),
       el('p', {}, el('b', {}, 'Send as a new meeting'), ': both stay in the calendar. Use this for a separate meeting with the same name.'));
     const done = (v) => { $('sentCover').style.display = 'none'; $('askBox').style.display = 'none'; resolve(v); };
     $('askUpdate').onclick = () => done('update');
@@ -320,6 +325,50 @@ function askUpdate(e) {
     $('sentCover').style.display = 'block'; $('askBox').style.display = 'block';
     $('askUpdate').focus();
   });
+}
+
+// ---------- cancelling a meeting sent from here ----------
+function showCancelOffer(m) {
+  const box = $('cancelBox');
+  if (!m) { box.classList.add('hidden'); box.replaceChildren(); return; }
+  box.classList.remove('hidden');
+  const c = m.cancelOf;
+  if (c) {
+    box.replaceChildren(
+      el('div', {}, 'This message says a meeting is cancelled. It matches an invite you sent:'),
+      el('div', { style: 'margin:6px 0' }, el('b', {}, c.title), ` · ${c.when} · sent to ${c.to}`),
+      el('button', { class: 'danger', onclick: () => cancelInvite(c) }, 'Cancel that meeting'),
+      el('span', { class: 'muted' }, '  Removes it from the calendars of everyone it was sent to.'));
+  } else {
+    box.replaceChildren(
+      el('div', {}, `This message says ${m.title ? `"${m.title}"` : 'a meeting'} is cancelled, but no matching invite sent from here was found.`),
+      el('div', { style: 'margin-top:6px' }, 'Pick it yourself in ', el('a', { href: '#', onclick: (e) => { e.preventDefault(); openPanel('sent'); } }, 'Sent invites'), ', or ignore this message.'));
+  }
+}
+async function cancelInvite(c) {
+  const from = $('fromSel').value;
+  if (!from) { alert('Choose an account in "Send from" first.'); return; }
+  if (!confirm(`Cancel "${c.title}" (${c.when})?\n\nA cancellation goes to ${c.to}, and the meeting is removed from their calendars.`)) return;
+  try {
+    const review = $('review').checked;
+    const r = await api('POST', '/api/cancel', { uid: c.uid, from, review });
+    if (!r.sent) { alert(r.message); return; }
+    closePanel(); showCancelOffer(null);
+    showSent(Boolean(r.review), { title: r.title }, r.to, from, false, { when: r.when });
+    $('sentHead').textContent = r.review ? 'Cancellation opened in Mail — press Send there' : 'Meeting cancelled';
+    status('sendStatus', 'good', r.message);
+  } catch (e) { alert(e.message); }
+}
+async function renderSentTab() {
+  $('tab-sent').replaceChildren(el('p', { class: 'muted' }, 'Loading…'));
+  let list = [];
+  try { list = (await api('GET', '/api/sent')).invites; } catch (e) { $('tab-sent').replaceChildren(el('p', {}, e.message)); return; }
+  const rows = list.map((c) => el('tr', {}, el('td', {}, el('b', {}, c.title)), el('td', {}, c.when), el('td', {}, c.to),
+    el('td', {}, el('button', { class: 'danger', onclick: () => cancelInvite(c) }, 'Cancel meeting'))));
+  $('tab-sent').replaceChildren(
+    el('p', { class: 'muted' }, 'Invites sent from here that are still coming up. "Cancel meeting" sends a cancellation to the same email IDs and removes the meeting from their calendars. It goes from the account chosen in "Send from".'),
+    list.length ? el('table', {}, el('thead', {}, el('tr', {}, el('th', {}, 'Meeting'), el('th', {}, 'When'), el('th', {}, 'Sent to'), el('th', {}, ''))), el('tbody', {}, ...rows))
+      : el('p', {}, 'No upcoming invites sent from here.'));
 }
 
 // ---------- "message received" date ----------
@@ -334,6 +383,7 @@ let readTimer = null;
 $('paste').addEventListener('input', () => { clearTimeout(readTimer); readTimer = setTimeout(() => readNow(false), 500); });
 async function readNow(force) {
   const text = $('paste').value;
+  showCancelOffer(null);
   if (!text.trim() && !files.length) { status('readStatus', '', ''); meetings = []; showDup([]); showEarlier(null); return; }
   if (force) edited.clear();
   status('readStatus', 'info', 'Reading…');
@@ -349,6 +399,7 @@ async function readNow(force) {
     const m = meetings[0];
     if (!m) status('readStatus', 'warn', 'Nothing to read yet.' + errs);
     else if (m.status === 'ok') status('readStatus', m.warnings.length ? 'warn' : 'good', 'Details filled in on the right. Please check them.' + (m.warnings.length ? '\n• ' + m.warnings.join('\n• ') : '') + errs);
+    else if (m.cancel) { status('readStatus', '', ''); showCancelOffer(m); }
     else if (m.status === 'change') status('readStatus', 'warn', 'This looks like a reschedule or cancellation. Fill in the new details on the right if you want to send an invite.' + errs);
     else if (m.noDate) status('readStatus', 'warn', 'Details filled in on the right, but no date was found. Please pick the date.' + (m.warnings.length ? '\n• ' + m.warnings.join('\n• ') : '') + errs);
     else status('readStatus', 'warn', "Couldn't read everything" + (m.reason ? ` (${m.reason})` : '') + '. Fill in the missing details on the right.' + errs);
@@ -368,6 +419,7 @@ function showMeeting() {
   original = m.original || $('paste').value;
   showEarlier(m.earlier);
   if (m.status !== 'ok' && !m.noDate) { refreshSummary(); return; }
+  endAuto = !m.endGiven;
   const vals = { title: m.title, allDay: m.allDay, date: m.date, start: m.start, end: m.end, venue: m.venue, link: m.link, participants: m.participants, description: m.description };
   for (const [k, v] of Object.entries(vals)) {
     if (edited.has(k)) continue;
@@ -378,12 +430,12 @@ function showMeeting() {
   toggleTimes(); refreshSummary(); autoGrow($('description'));
 }
 for (const f of FIELDS) {
-  $(f).addEventListener('input', () => { edited.add(f); if (f !== 'organiserName') $(f).classList.add('edited'); if (f === 'allDay') toggleTimes(); refreshSummary(); });
+  $(f).addEventListener('input', () => { if (f === 'end') endAuto = false; edited.add(f); if (f !== 'organiserName') $(f).classList.add('edited'); if (f === 'allDay') toggleTimes(); refreshSummary(); });
 }
 // End time left empty: 1 hour after the start, filled in as soon as a start time is there
 function plusHour(t) { const [h, m] = t.split(':').map(Number); const x = (h * 60 + m + 60) % 1440; return String(Math.floor(x / 60)).padStart(2, '0') + ':' + String(x % 60).padStart(2, '0'); }
-$('start').addEventListener('change', () => { if ($('start').value && !$('end').value) { $('end').value = plusHour($('start').value); refreshSummary(); } });
-$('end').addEventListener('blur', () => { if (!$('end').value && $('start').value) { $('end').value = plusHour($('start').value); refreshSummary(); } });
+$('start').addEventListener('change', () => { if ($('start').value && !$('end').value) { $('end').value = plusHour($('start').value); endAuto = true; refreshSummary(); } });
+$('end').addEventListener('blur', () => { if (!$('end').value && $('start').value) { $('end').value = plusHour($('start').value); endAuto = true; refreshSummary(); } });
 function toggleTimes() { document.querySelectorAll('.timeField').forEach((d) => d.classList.toggle('hidden', $('allDay').checked)); }
 
 // files
@@ -508,15 +560,16 @@ $('review').addEventListener('change', () => refreshSummary());
 let sentSnapshot = null; // what was sent; the button shows "Sent ✓" until something changes
 let sentReview = false;
 const snapshot = () => { const { original: _ignored, ...m } = meetingNow(); return JSON.stringify([m, to, $('fromSel').value]); };
-function showSent(review, m, recipients, from, updated) {
+function showSent(review, m, recipients, from, updated, r = {}) {
   const box = $('sentBox');
   box.classList.toggle('review', review);
   $('sentTick').textContent = review ? '✉' : '✓';
   $('sentHead').textContent = review ? 'Opened in Mail — press Send there' : (updated ? 'Update sent' : 'Invite sent');
   $('sentWhat').textContent = m.title || 'Untitled meeting';
-  $('sentWhen').textContent = m.date ? fmtDate(m.date) + (m.allDay ? ', all day' : `, ${m.start}–${m.end} IST`) : '';
+  $('sentWhen').textContent = r.when || (m.date ? fmtDate(m.date) + (m.allDay ? ', all day' : `, ${m.start}–${m.end} IST`) : '');
   $('sentTo').textContent = (review ? 'To: ' : 'Sent to: ') + recipients.join(', ');
-  $('sentFrom').textContent = from ? 'From: ' + from : '';
+  $('sentFrom').textContent = (from ? 'From: ' + from : '') + (r.kept && r.kept.length ? `\nKept from the earlier invite: ${r.kept.join(', ')}` : '')
+    + (r.replaced ? '\nThe old invite was cancelled first, so .gov calendars show only the new one.' : '');
   $('sentCover').style.display = 'block'; box.style.display = 'block';
   $('sentNew').focus();
   document.title = (review ? '✉ Check Mail – ' : '✓ Sent – ') + 'Nimantran';
@@ -532,7 +585,7 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('askBo
 // ---------- summary + send ----------
 function meetingNow() {
   return { title: $('title').value, allDay: $('allDay').checked, date: $('date').value, start: $('start').value, end: $('end').value,
-    venue: $('venue').value, link: $('link').value, participants: $('participants').value, description: $('description').value, organiserName: $('organiserName').value, original };
+    venue: $('venue').value, link: $('link').value, participants: $('participants').value, description: $('description').value, organiserName: $('organiserName').value, original, endAuto };
 }
 function refreshSummary() {
   const m = meetingNow();
@@ -567,7 +620,7 @@ async function send() {
     if (r.sent) {
       const sentTo = [...to], m = meetingNow(), from = $('fromSel').value;
       sentReview = Boolean(r.review); sentSnapshot = snapshot(); refreshSummary();
-      showSent(Boolean(r.review), m, sentTo, from, Boolean(r.updated));
+      showSent(Boolean(r.review), m, sentTo, from, Boolean(r.updated), r);
       book.settings.sendFrom = from; loadBook(); readNow(false);
     }
   } catch (e) { status('sendStatus', 'bad', e.message); }
@@ -588,8 +641,8 @@ function closePanel() { $('overlay').style.display = 'none'; $('panel').style.di
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('panel').style.display === 'block') closePanel(); });
 function showTab(t) {
   document.querySelectorAll('.tabs [data-tab]').forEach((b) => b.classList.toggle('on', b.dataset.tab === t));
-  ['ids', 'groups', 'settings'].forEach((x) => $('tab-' + x).classList.toggle('hidden', x !== t));
-  ({ ids: renderIdsTab, groups: renderGroupsTab, settings: renderSettingsTab })[t]();
+  ['ids', 'groups', 'settings', 'sent'].forEach((x) => $('tab-' + x).classList.toggle('hidden', x !== t));
+  ({ ids: renderIdsTab, groups: renderGroupsTab, settings: renderSettingsTab, sent: renderSentTab })[t]();
 }
 async function act(fn, okMsg) { try { await fn(); status('panelStatus', 'good', okMsg); await loadBook(); } catch (e) { status('panelStatus', 'bad', e.message); } }
 
@@ -638,11 +691,14 @@ function groupCard(g) {
 
 function renderSettingsTab() {
   const n = el('input', { type: 'text', value: book.settings.organiserName || '', placeholder: 'e.g. Your Name' });
+  const rd = el('input', { type: 'text', value: book.settings.replaceDomains ?? 'gov.in, nic.in', placeholder: 'e.g. gov.in, nic.in' });
 
   $('tab-settings').replaceChildren(
     el('label', { class: 'f' }, 'Organiser name (pre-filled on every invite)'), n,
     el('p', { class: 'muted' }, 'The organiser email is the account chosen in "Send from". Accounts come from the Mail app on this Mac: add or remove them in Mail → Settings → Accounts, then click ↻ Refresh.'),
-    el('button', { onclick: () => act(async () => { await api('PUT', '/api/settings', { organiserName: n.value }); if (!edited.has('organiserName')) $('organiserName').value = n.value; }, 'Settings saved.') }, 'Save settings'));
+    el('label', { class: 'f', style: 'margin-top:14px' }, 'Calendars that add an update as a second meeting'), rd,
+    el('p', { class: 'muted' }, 'When an updated or resent invite goes to an address ending in one of these, Nimantran first cancels the old invite and then sends a new one (to everyone), so the old meeting disappears. Separate them with commas. Leave empty to always update in place.'),
+    el('button', { onclick: () => act(async () => { await api('PUT', '/api/settings', { organiserName: n.value, replaceDomains: rd.value }); if (!edited.has('organiserName')) $('organiserName').value = n.value; }, 'Settings saved.') }, 'Save settings'));
 }
 
 // ---------- start ----------

@@ -34,7 +34,7 @@ test('Screenshot case: invitation PDF + agenda PDF + names + instruction -> one 
   assert.equal(p.title, 'Invitation to the address by Dr. Asha Rao, Founder of Example AI');
   assert.equal(when(p), '18-12-2026 16:30-19:00'); // not the email's "sent" time 12-12-2026 10:33
   assert.equal(p.location, 'Lecture Hall 2, Example Institute');
-  assert.match(p.attendees, /^Ravi Kumar Vice President, Meera Iyer, Karan/);
+  assert.match(p.attendees, /^Ravi Kumar \(Vice President\), Meera Iyer, Karan/);
   assert.deepEqual(p.otherLinks, ['https://forms.example.com/register-123']);
   assert.match(jobs[0].originalText, /Sir please do the registration/);
 });
