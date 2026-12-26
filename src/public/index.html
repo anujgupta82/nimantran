@@ -104,13 +104,50 @@
   td input { padding: 5px 7px; }
   .gcard { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin-bottom: 10px; }
   .muted { color: var(--muted); font-size: 12px; }
+
+  /* ---------- automatic mode (v2.0) ---------- */
+  .auto { max-width: 1400px; margin: 14px auto 0; padding: 0 20px; }
+  .autobar { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .switch { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; font-size: 15px; cursor: pointer; }
+  .switch input { width: 18px; height: 18px; }
+  .autostat { flex: 1; color: var(--muted); font-size: 13px; min-width: 260px; }
+  .autostat b { color: var(--text); font-weight: 600; }
+  .badge { display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: 10px; background: var(--blue-light); color: var(--blue-dark); }
+  .badge.trial { background: var(--orange-light); color: #8a4500; }
+  .badge.sent, .badge.updated, .badge.cancelled { background: var(--green-light); color: var(--green); }
+  .badge.waiting { background: var(--orange-light); color: #8a4500; }
+  .badge.error { background: var(--red-light); color: var(--red); }
+  .badge.skipped, .badge.ignored { background: #eceff1; color: #455a64; }
+  .tabs { display: flex; gap: 4px; margin: 12px 0 0; border-bottom: 2px solid var(--line); }
+  .tabs button { background: none; color: var(--muted); border-radius: 6px 6px 0 0; padding: 8px 14px; font-weight: 600; }
+  .tabs button.on { background: #fff; color: var(--blue-dark); box-shadow: 0 2px 0 #fff, inset 0 0 0 1px var(--line); }
+  .tabs .count { display: inline-block; min-width: 20px; padding: 0 6px; margin-left: 4px; border-radius: 10px; background: var(--orange); color: #fff; font-size: 12px; }
+  .tabpane { background: #fff; border: 1px solid var(--line); border-top: 0; border-radius: 0 0 8px 8px; padding: 14px 16px; }
+  .wait { border: 1px solid var(--line); border-left: 4px solid var(--orange); border-radius: 8px; padding: 10px 14px; margin-bottom: 12px; }
+  .wait .meta { color: var(--muted); font-size: 13px; }
+  .wait .why { margin: 6px 0; font-weight: 600; color: #8a4500; }
+  .wait pre { white-space: pre-wrap; background: var(--grey); border-radius: 6px; padding: 8px 10px; max-height: 180px; overflow: auto; font: 13px/1.45 inherit; margin: 6px 0; }
+  .wait .grid { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap: 8px; }
+  .wait .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .wait .btns { display: flex; gap: 8px; margin-top: 10px; }
+  table.act { width: 100%; border-collapse: collapse; font-size: 13px; }
+  table.act td, table.act th { text-align: left; padding: 6px 8px; border-bottom: 1px solid #eef1f5; vertical-align: top; }
+  .chatlist { max-height: 420px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; margin-top: 8px; }
+  .chatrow { display: flex; align-items: center; gap: 10px; padding: 7px 12px; border-bottom: 1px solid #eef1f5; cursor: pointer; }
+  .chatrow:hover { background: var(--grey); }
+  .chatrow .t { font-size: 12px; color: var(--muted); margin-left: auto; }
+  details.manual { max-width: 1400px; margin: 14px auto; padding: 0 20px; }
+  details.manual > summary { cursor: pointer; font-weight: 600; color: var(--blue-dark); background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 10px 16px; list-style: none; }
+  details.manual > summary::before { content: '▸ '; }
+  details.manual[open] > summary::before { content: '▾ '; }
+  details.manual > main { padding: 14px 0 0; }
 </style>
 </head>
 <body>
 <header>
   <div>
     <h1>Nimantran <span style="font-weight:400;opacity:.85;font-size:15px">· Meeting Invite</span></h1>
-    <div class="sub">Paste a meeting message, check the details, send it as a calendar invite · <span id="version"></span></div>
+    <div class="sub">Meeting invites from WhatsApp to your calendar · <span id="version"></span></div>
   </div>
   <div class="spacer"></div>
   <span class="pill" id="senderPill">Sending: …</span>
@@ -119,6 +156,30 @@
   <button onclick="openPanel('settings')">Settings</button>
 </header>
 
+<!-- AUTOMATIC MODE (v2.0): the main view -->
+<div class="auto">
+  <div class="card">
+    <div class="autobar">
+      <label class="switch"><input type="checkbox" id="autoOn"> Automatic mode</label>
+      <div class="autostat" id="autoStat">Loading…</div>
+      <button class="light" id="runNow">Check now</button>
+    </div>
+    <div class="status" id="autoMsg"></div>
+    <div class="tabs" role="tablist">
+      <button data-atab="waiting" class="on">Needs your OK<span class="count hidden" id="waitCount">0</span></button>
+      <button data-atab="activity">Activity</button>
+      <button data-atab="watch">Watched chats</button>
+      <button data-atab="schedule">Schedule</button>
+    </div>
+    <div class="tabpane" id="atab-waiting"></div>
+    <div class="tabpane hidden" id="atab-activity"></div>
+    <div class="tabpane hidden" id="atab-watch"></div>
+    <div class="tabpane hidden" id="atab-schedule"></div>
+  </div>
+</div>
+
+<details class="manual" id="manualPane">
+<summary>Paste an invite yourself</summary>
 <main>
   <!-- LEFT: paste, then who it goes to -->
   <section>
@@ -200,6 +261,7 @@
     </div>
   </section>
 </main>
+</details>
 
 <div class="sentcover" id="sentCover"></div>
 <div class="sentbox" id="sentBox" role="alertdialog" aria-labelledby="sentHead">
@@ -701,12 +763,216 @@ function renderSettingsTab() {
     el('button', { onclick: () => act(async () => { await api('PUT', '/api/settings', { organiserName: n.value, replaceDomains: rd.value }); if (!edited.has('organiserName')) $('organiserName').value = n.value; }, 'Settings saved.') }, 'Save settings'));
 }
 
+
+// ==================== automatic mode (v2.0) ====================
+let autoTab = 'waiting';
+let autoSt = null;
+const TYPE_LABEL = { sent: 'Sent', updated: 'Updated', cancelled: 'Cancelled', waiting: 'Needs your OK', skipped: 'Skipped', ignored: 'Ignored', error: 'Problem' };
+function fmtTime(iso) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  return d.toLocaleDateString('en-GB', { weekday: 'short' }) + ' ' + d.toLocaleDateString('en-GB').replace(/\//g, '-') + ', ' + d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+}
+function showAutoTab(t) {
+  autoTab = t;
+  document.querySelectorAll('[data-atab]').forEach((b) => b.classList.toggle('on', b.dataset.atab === t));
+  ['waiting', 'activity', 'watch', 'schedule'].forEach((x) => $('atab-' + x).classList.toggle('hidden', x !== t));
+  ({ waiting: renderWaiting, activity: renderActivity, watch: renderWatch, schedule: renderSchedule })[t]();
+}
+document.querySelectorAll('[data-atab]').forEach((b) => b.addEventListener('click', () => showAutoTab(b.dataset.atab)));
+
+async function autoLoad() {
+  try { autoSt = await api('GET', '/api/auto'); } catch (e) { $('autoStat').textContent = e.message; return; }
+  const st = autoSt;
+  $('autoOn').checked = st.enabled;
+  const parts = [];
+  if (!st.enabled) {
+    parts.push(st.watching ? `<b>Off.</b> Watching ${st.watching} chat${st.watching === 1 ? '' : 's'} once you switch it on.` : '<b>Off.</b> First choose the chats to watch in <b>Watched chats</b>, then switch it on.');
+  } else {
+    parts.push(`<b>On</b> · watching ${st.watching} chat${st.watching === 1 ? '' : 's'}`);
+    if (st.nextRun) parts.push(`next check <b>${fmtTime(st.nextRun)}</b>`);
+    if (st.lastRun && st.lastResult) {
+      const r = st.lastResult;
+      parts.push(`last check ${fmtTime(st.lastRun)}: ${r.done} done, ${r.waiting} need your OK${r.skipped ? `, ${r.skipped} already in calendar` : ''}`);
+    }
+  }
+  let html = parts.join(' · ');
+  if (st.enabled && st.trial) html += ` <span class="badge trial">Trial until ${fmtTime(st.trialEnds)}: every invite waits for your OK</span>`;
+  $('autoStat').innerHTML = html;
+  status('autoMsg', st.lastError ? 'bad' : '', st.lastError ? 'Last check had a problem: ' + st.lastError : '');
+  $('waitCount').classList.toggle('hidden', !st.waiting);
+  $('waitCount').textContent = st.waiting;
+}
+$('autoOn').addEventListener('change', async () => {
+  const on = $('autoOn').checked;
+  if (on && autoSt && !autoSt.watching) {
+    $('autoOn').checked = false;
+    status('autoMsg', 'warn', 'Choose at least one chat to watch first.');
+    showAutoTab('watch'); return;
+  }
+  try { await api('PUT', '/api/auto', { enabled: on }); } catch (e) { status('autoMsg', 'bad', e.message); }
+  await autoLoad();
+  if (on) status('autoMsg', 'good', 'Automatic mode is on. For the first 3 days every invite it finds waits here for your OK.');
+});
+$('runNow').addEventListener('click', async () => {
+  $('runNow').disabled = true; status('autoMsg', 'info', 'Checking your watched chats…');
+  try {
+    const r = (await api('POST', '/api/auto/run')).result;
+    await autoLoad();
+    if (!r.error) status('autoMsg', 'good', `Checked. ${r.done} done, ${r.waiting} need your OK${r.skipped ? `, ${r.skipped} already in your calendar` : ''}.`);
+    showAutoTab(r.waiting ? 'waiting' : autoTab);
+  } catch (e) { status('autoMsg', 'bad', e.message); }
+  $('runNow').disabled = false;
+});
+
+// ----- Needs your OK -----
+async function renderWaiting() {
+  const pane = $('atab-waiting');
+  let items = [];
+  try { items = (await api('GET', '/api/pending')).items; } catch (e) { pane.replaceChildren(el('p', {}, e.message)); return; }
+  if (!items.length) { pane.replaceChildren(el('p', { class: 'muted' }, 'Nothing is waiting for you. Invites Nimantran is not sure about will appear here, and nothing here is ever sent without your click.')); return; }
+  pane.replaceChildren(...items.map(waitCard));
+}
+function waitCard(p) {
+  const m = p.meeting || {};
+  const inp = (k, type = 'text') => { const i = el('input', { type, value: m[k] || '' }); i.dataset.k = k; return i; };
+  const f = (labelText, input) => el('div', {}, el('label', { class: 'f' }, labelText), input);
+  const box = el('div', { class: 'wait' });
+  const head = el('div', { class: 'meta' }, el('b', {}, p.chat), p.chatType === 'group' ? ` · sent by ${p.sender}` : '', ` · received ${fmtTime(p.receivedAt)}`,
+    p.trial ? ' ' : '', p.trial ? el('span', { class: 'badge trial' }, 'Trial') : '');
+  const why = el('div', { class: 'why' }, p.reason);
+  const orig = el('pre', {}, p.original || '');
+  const btns = el('div', { class: 'btns' });
+  const msg = el('div', { class: 'status' });
+  if (p.kind === 'cancel') {
+    const c = p.cancelOf || {};
+    btns.append(el('button', { class: 'danger', onclick: () => decideWait(p, box, msg, {}) }, `Cancel "${c.title || m.title}"${c.when ? ' (' + c.when + ')' : ''}`),
+      el('button', { class: 'light', onclick: () => ignoreWait(p, box) }, 'Ignore'));
+    box.append(head, why, orig, btns, msg);
+    return box;
+  }
+  const desc = el('textarea', { rows: 3 }); desc.value = m.description || ''; desc.dataset.k = 'description';
+  const fields = el('div', {},
+    el('div', { class: 'grid' }, f('Title', inp('title')), f('Date', inp('date', 'date')), f('Start (IST)', inp('start', 'time')), f('End (IST)', inp('end', 'time'))),
+    el('div', { class: 'grid2' }, f('Venue', inp('venue')), f('Online meeting link', inp('link'))),
+    el('div', { class: 'grid2' }, f('Participants', inp('participants')), f('Description', desc)));
+  btns.append(el('button', { onclick: () => decideWait(p, box, msg, collect(box)) }, 'Send'),
+    el('button', { class: 'light', onclick: () => ignoreWait(p, box) }, 'Ignore'),
+    el('span', { class: 'muted', style: 'align-self:center' }, `Goes to My IDs from ${(autoSt && autoSt.sendFrom) || 'the "Send from" account'}`));
+  box.append(head, why, orig, fields, btns, msg);
+  return box;
+}
+function collect(box) { const o = {}; box.querySelectorAll('[data-k]').forEach((i) => { o[i.dataset.k] = i.value; }); return o; }
+async function decideWait(p, box, msg, meeting, updateChoice) {
+  try {
+    msg.className = 'status info'; msg.textContent = 'Sending…';
+    let r = await api('POST', '/api/pending/' + p.id, { action: 'send', meeting, updateChoice });
+    if (r.possibleUpdate) {
+      const choice = await askUpdate(r.possibleUpdate);
+      if (!choice) { msg.className = 'status warn'; msg.textContent = 'Not sent.'; return; }
+      return decideWait(p, box, msg, meeting, choice);
+    }
+    if (!r.done) throw new Error(r.message || 'Not sent');
+    showSent(Boolean(r.review), { title: r.title || meeting.title }, (autoSt && autoSt.myIds) || [], autoSt && autoSt.sendFrom, Boolean(r.updated), r);
+    if (r.cancelled) $('sentHead').textContent = 'Meeting cancelled';
+    await autoLoad(); renderWaiting();
+  } catch (e) { msg.className = 'status bad'; msg.textContent = e.message; }
+}
+async function ignoreWait(p) {
+  if (!confirm('Ignore this? Nothing will be sent. It stays in Activity for 30 days.')) return;
+  await api('POST', '/api/pending/' + p.id, { action: 'ignore' });
+  await autoLoad(); renderWaiting();
+}
+
+// ----- Activity -----
+async function renderActivity() {
+  const pane = $('atab-activity');
+  const items = (await api('GET', '/api/activity')).items;
+  if (!items.length) { pane.replaceChildren(el('p', { class: 'muted' }, 'Nothing yet. Every invite Nimantran sends, updates or cancels on its own shows here (kept for 30 days).')); return; }
+  pane.replaceChildren(el('table', { class: 'act' },
+    el('thead', {}, el('tr', {}, ...['When', '', 'Meeting', 'From', 'Details'].map((h) => el('th', {}, h)))),
+    el('tbody', {}, ...items.map((a) => el('tr', {}, el('td', {}, fmtTime(a.at)), el('td', {}, el('span', { class: 'badge ' + a.type }, TYPE_LABEL[a.type] || a.type)),
+      el('td', {}, el('b', {}, a.title || ''), a.when ? el('div', { class: 'muted' }, a.when) : ''), el('td', {}, [a.chat, a.sender && a.sender !== a.chat ? a.sender : ''].filter(Boolean).join(' · ')),
+      el('td', { class: 'muted' }, a.detail || ''))))));
+}
+
+// ----- Watched chats -----
+let allChats = [], watched = new Map(), chatFilter = '', onlyWatched = false;
+async function renderWatch() {
+  const pane = $('atab-watch');
+  pane.replaceChildren(el('p', { class: 'muted' }, 'Reading your chat names from WhatsApp…'));
+  const [r, w] = await Promise.all([api('GET', '/api/wa/chats'), api('GET', '/api/watch')]);
+  watched = new Map(w.chats.map((c) => [c.jid, c]));
+  if (!r.ok) {
+    pane.replaceChildren(el('div', { class: 'status bad', style: 'display:block' }, r.message),
+      el('p', {}, el('button', { class: 'light', onclick: renderWatch }, 'Try again'), '  Until this works, use "Paste an invite yourself" below.'));
+    return;
+  }
+  allChats = r.chats;
+  const search = el('input', { type: 'text', placeholder: 'Search your chats by name…', value: chatFilter });
+  const typed = el('input', { type: 'text', placeholder: 'Or type a chat name exactly, then Add' });
+  const list = el('div', { class: 'chatlist' });
+  const count = el('span', { class: 'muted' });
+  const only = el('input', { type: 'checkbox' }); only.checked = onlyWatched;
+  const msg = el('div', { class: 'status' });
+  const draw = () => {
+    const q = chatFilter.toLowerCase();
+    const rows = allChats.filter((c) => (!q || c.name.toLowerCase().includes(q)) && (!onlyWatched || watched.has(c.jid)));
+    list.replaceChildren(...rows.slice(0, 400).map((c) => {
+      const cb = el('input', { type: 'checkbox' }); cb.checked = watched.has(c.jid);
+      const row = el('label', { class: 'chatrow' }, cb, el('span', {}, c.name), el('span', { class: 'badge' }, c.type === 'group' ? 'Group' : 'Contact'),
+        el('span', { class: 't' }, c.lastAt ? 'last message ' + fmtTime(c.lastAt) : ''));
+      cb.addEventListener('change', () => { if (cb.checked) watched.set(c.jid, c); else watched.delete(c.jid); count.textContent = `${watched.size} chosen`; });
+      return row;
+    }));
+    if (!rows.length) list.append(el('p', { class: 'muted', style: 'padding:10px 12px' }, 'No chats match.'));
+    count.textContent = `${watched.size} chosen`;
+  };
+  search.addEventListener('input', () => { chatFilter = search.value; draw(); });
+  only.addEventListener('change', () => { onlyWatched = only.checked; draw(); });
+  const addTyped = () => {
+    const name = typed.value.trim().toLowerCase();
+    const hit = allChats.filter((c) => c.name.toLowerCase() === name);
+    if (!hit.length) { msg.className = 'status bad'; msg.textContent = `No chat is called "${typed.value.trim()}". Check the spelling, or search above.`; return; }
+    hit.forEach((c) => watched.set(c.jid, c)); typed.value = ''; msg.className = 'status good'; msg.textContent = `Added ${hit[0].name}. Click Save to keep it.`; draw();
+  };
+  typed.addEventListener('keydown', (e) => { if (e.key === 'Enter') addTyped(); });
+  const save = el('button', { onclick: async () => {
+    try { await api('PUT', '/api/watch', { chats: [...watched.values()].map((c) => ({ jid: c.jid, name: c.name })) }); msg.className = 'status good'; msg.textContent = `Saved. Watching ${watched.size} chat${watched.size === 1 ? '' : 's'}; every other chat is never read.`; await autoLoad(); } catch (e) { msg.className = 'status bad'; msg.textContent = e.message; }
+  } }, 'Save');
+  pane.replaceChildren(
+    el('p', { class: 'muted', style: 'margin-top:0' }, 'Tick the groups and contacts where meeting invites come from. Only these chats are read; Nimantran never reads any other chat. This list shows chat names only.'),
+    el('div', { class: 'row' }, el('div', {}, search), el('div', { style: 'display:flex;gap:6px' }, typed, el('button', { class: 'light', onclick: addTyped }, 'Add'))),
+    el('div', { class: 'row', style: 'margin-top:8px;align-items:center' }, el('label', { class: 'check', style: 'margin:0' }, only, ' Show chosen only'), count, el('div', { style: 'flex:0' }, save)),
+    list, msg);
+  draw();
+}
+
+// ----- Schedule -----
+async function renderSchedule() {
+  const st = autoSt || await api('GET', '/api/auto');
+  const wd = el('input', { type: 'text', value: st.schedule.weekday.join(', ') });
+  const we = el('input', { type: 'text', value: st.schedule.weekend.join(', ') });
+  const msg = el('div', { class: 'status' });
+  $('atab-schedule').replaceChildren(
+    el('p', { class: 'muted', style: 'margin-top:0' }, 'Times (IST) when Nimantran checks your watched chats. If the Mac is asleep at a time, it checks once as soon as it wakes. A message is only acted on once it is at least 5 minutes old.'),
+    el('label', { class: 'f' }, 'Monday to Friday'), wd,
+    el('label', { class: 'f' }, 'Saturday and Sunday'), we,
+    el('div', { style: 'margin-top:10px' }, el('button', { onclick: async () => {
+      try { autoSt = await api('PUT', '/api/auto', { schedule: { weekday: wd.value, weekend: we.value } }); msg.className = 'status good'; msg.textContent = 'Schedule saved.'; autoLoad(); renderSchedule(); } catch (e) { msg.className = 'status bad'; msg.textContent = e.message; }
+    } }, 'Save schedule')), msg,
+    el('p', { class: 'muted', style: 'margin-top:16px' }, `Invites go to My IDs (${(st.myIds || []).join(', ') || 'none yet: add them in Email IDs & groups'}) from ${st.sendFrom || 'the account last used in "Send from" (send one invite yourself first)'}.`));
+}
+
+autoLoad().then(() => showAutoTab(autoSt && autoSt.watching ? 'waiting' : 'watch'));
+setInterval(() => { autoLoad(); if (autoTab === 'waiting' || autoTab === 'activity') showAutoTab(autoTab); }, 60000);
+
 // ---------- start ----------
 (async () => {
   try {
     await loadBook();
     $('organiserName').value = book.settings.organiserName || '';
-    setDefaultTo(); toggleTimes(); refreshSummary(); resetReceived(); $('paste').focus();
+    setDefaultTo(); toggleTimes(); refreshSummary(); resetReceived();
     $('review').checked = Boolean(book.settings.reviewInMail); $('review').dispatchEvent(new Event('change'));
     if (senderName) loadAccounts(false); else { $('fromSel').replaceChildren(el('option', { value: '' }, 'Mail is available only on a Mac')); $('fromSel').disabled = true; }
   } catch (e) { status('readStatus', 'bad', 'Could not reach the utility. Is it running? ' + e.message); }

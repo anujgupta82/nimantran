@@ -391,7 +391,14 @@ function splitCommaLine(line) {
   if (line.length > 120 || isProse(line)) return line;
   const pureWhen = parts.filter((p) => meaningfulRest(removeDateTime(p)).length === 0 && /\d\s*(a\.?\s?m|p\.?\s?m|hrs?)\b|\d[:.]\d{2}/i.test(p));
   const hasWords = parts.some((p) => meaningfulRest(removeDateTime(p)).replace(/\s/g, '').length >= 3);
-  return pureWhen.length && hasWords ? parts.join('\n') : line;
+  if (pureWhen.length && hasWords) return parts.join('\n');
+  // "Budget review tomorrow 11 am, Committee Room": a short place after the comma is the venue
+  const last = parts[parts.length - 1];
+  const hasTime = /\d\s*(a\.?\s?m|p\.?\s?m|hrs?)\b|\d[:.]\d{2}/i.test(line);
+  if (hasTime && parts.length >= 2 && LOCATION_RE.test(last) && last.split(/\s+/).length <= 5 && !/\d\s*(a\.?\s?m|p\.?\s?m)\b/i.test(last)) {
+    return parts.slice(0, -1).join(', ') + '\n' + last;
+  }
+  return line;
 }
 function fmtParts(p) { return `${String(p.d).padStart(2, '0')}-${String(p.m + 1).padStart(2, '0')}-${p.y}`; }
 
@@ -572,6 +579,8 @@ function parse(rawText, opts = {}) {
   return {
     status: noDate ? 'incomplete' : 'ok',
     endGiven: Boolean(!allDay && timeHit && timeHit.explicitEnd),
+    // how the date was found: 'written' (24 December), 'relative' (today, tomorrow), 'weekday' (Thursday), 'none'
+    dateKind: noDate ? 'none' : dateHit.weekdayOnly ? 'weekday' : dateHit.relative ? 'relative' : 'written',
     ...(noDate ? { reason: 'No date found', noDate: true } : {}),
     title,
     start,

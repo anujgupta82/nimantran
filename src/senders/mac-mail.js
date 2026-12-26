@@ -132,7 +132,7 @@ function createMacMail({ run = osascript, outbox } = {}) {
       const file = path.join(dir, `${base}.ics`);
       fs.writeFileSync(file, ics);
       // Only the address: Mail then writes the From line with the account's own name, properly quoted.
-      // A name passed in here ("anuj.ga.2022.2 <...>") went out unquoted, which is not a valid From line,
+      // A name passed in here ("first.last.2022 <...>") went out unquoted, which is not a valid From line,
       // and Gmail blocked those emails ("DKIM did not pass"). The organiser name is in the invite itself.
       await run(SEND_SCRIPT, [subject, acc.email, file, review ? '1' : '0', ...to], 90000);
       return { message: review ? `The invite is open in Mail. Check it and press Send there (from ${acc.email}).` : `Invite sent from ${acc.email} to ${to.join(', ')}` };

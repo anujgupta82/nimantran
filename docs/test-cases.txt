@@ -1,4 +1,4 @@
-Nimantran 1.13.0: what it reads from each test message
+Nimantran 2.0.0: what it reads from each test message
 Made by "npm run test-cases". All names, email IDs, links and places are made up.
 Times are India Standard Time (IST).
 
@@ -146,7 +146,214 @@ Output:
   Notes        : No end time given; set to 1 hour
 
 ==================================================
-Test case 5: Screenshot case: invitation PDF + agenda PDF + names + instruction -> one meeting
+Test case 5: Sure / unsure / ignore
+==================================================
+Message received: 23-12-2026
+
+Input:
+--------------------------------------------------
+Review of Example Platform
+24 December 2026
+4:00 – 5:00pm
+Join: https://teams.microsoft.com/meet/1000000000002?p=Ex
+--------------------------------------------------
+
+Output:
+  Status       : ok
+  Title        : Review of Example Platform
+  Date         : Thu 24-12-2026
+  Start        : 16:00
+  End          : 17:00
+  All-day      : no
+  Venue        : (none)
+  Online link  : https://teams.microsoft.com/meet/1000000000002?p=Ex
+  Participants : (none)
+  Description  : (none)
+  Notes        : (none)
+
+==================================================
+Test case 6: Sure / unsure / ignore
+==================================================
+Message received: 23-12-2026
+
+Input:
+--------------------------------------------------
+Budget review tomorrow 11 am, Committee Room
+--------------------------------------------------
+
+Output:
+  Status       : ok
+  Title        : Budget review
+  Date         : Thu 24-12-2026
+  Start        : 11:00
+  End          : 12:00
+  All-day      : no
+  Venue        : Committee Room
+  Online link  : (none)
+  Participants : (none)
+  Description  : (none)
+  Notes        : "tomorrow" counted from 23-12-2026 (the day the message was received). If the message came on another day, change "Message received".
+                 No end time given; set to 1 hour
+
+==================================================
+Test case 7: Sure / unsure / ignore
+==================================================
+Message received: 23-12-2026
+
+Input:
+--------------------------------------------------
+Sync with vendor Thursday 3 pm, Room 5
+--------------------------------------------------
+
+Output:
+  Status       : ok
+  Title        : Sync with vendor
+  Date         : Thu 24-12-2026
+  Start        : 15:00
+  End          : 16:00
+  All-day      : no
+  Venue        : Room 5
+  Online link  : (none)
+  Participants : (none)
+  Description  : (none)
+  Notes        : "Thursday" taken as Thursday 24-12-2026, counted from 23-12-2026 (the day the message was received). If the message came on another day, change "Message received".
+                 No end time given; set to 1 hour
+
+==================================================
+Test case 8: Sure / unsure / ignore
+==================================================
+Message received: 23-12-2026
+
+Input:
+--------------------------------------------------
+Discussion on Example bid, 12 PM, CEO Office
+--------------------------------------------------
+
+Output:
+  Status       : incomplete (No date found)
+  Title        : Discussion on Example bid
+  Date         : (none found)
+  Start        : 12:00
+  End          : 13:00
+  All-day      : no
+  Venue        : CEO Office
+  Online link  : (none)
+  Participants : (none)
+  Description  : (none)
+  Notes        : No end time given; set to 1 hour
+
+==================================================
+Test case 9: Sure / unsure / ignore
+==================================================
+Message received: 23-12-2026
+
+Input:
+--------------------------------------------------
+Meeting with Example team is postponed to 2 January 2027, 3pm
+--------------------------------------------------
+
+Output:
+  Status       : change (Message mentions a reschedule or cancellation)
+
+==================================================
+Test case 10: Sure / unsure / ignore
+==================================================
+Message received: 23-12-2026
+
+Input:
+--------------------------------------------------
+Can we meet tomorrow at 3 pm?
+--------------------------------------------------
+
+Output:
+  Status       : ok
+  Title        : Can we meet at ?
+  Date         : Thu 24-12-2026
+  Start        : 15:00
+  End          : 16:00
+  All-day      : no
+  Venue        : (none)
+  Online link  : (none)
+  Participants : (none)
+  Description  : (none)
+  Notes        : "tomorrow" counted from 23-12-2026 (the day the message was received). If the message came on another day, change "Message received".
+                 No end time given; set to 1 hour
+
+==================================================
+Test case 11: Sure / unsure / ignore
+==================================================
+Message received: 23-12-2026
+
+Input:
+--------------------------------------------------
+Please submit the report by 5 pm on 24 December 2026
+--------------------------------------------------
+
+Output:
+  Status       : ok
+  Title        : Please submit the report
+  Date         : Thu 24-12-2026
+  Start        : 17:00
+  End          : 18:00
+  All-day      : no
+  Venue        : (none)
+  Online link  : (none)
+  Participants : (none)
+  Description  : (none)
+  Notes        : No end time given; set to 1 hour
+
+==================================================
+Test case 12: Sure / unsure / ignore
+==================================================
+Message received: 23-12-2026
+
+Input:
+--------------------------------------------------
+Meeting starts in 10 mins
+--------------------------------------------------
+
+Output:
+  Status       : none
+
+==================================================
+Test case 13: Sure / unsure / ignore
+==================================================
+Message received: 23-12-2026
+
+Input:
+--------------------------------------------------
+Ok sir, noted
+--------------------------------------------------
+
+Output:
+  Status       : none
+
+==================================================
+Test case 14: Sure / unsure / ignore
+==================================================
+Message received: 23-12-2026
+
+Input:
+--------------------------------------------------
+Lunch at 1 pm tomorrow?
+--------------------------------------------------
+
+Output:
+  Status       : ok
+  Title        : Lunch at ?
+  Date         : Thu 24-12-2026
+  Start        : 13:00
+  End          : 14:00
+  All-day      : no
+  Venue        : (none)
+  Online link  : (none)
+  Participants : (none)
+  Description  : (none)
+  Notes        : "tomorrow" counted from 23-12-2026 (the day the message was received). If the message came on another day, change "Message received".
+                 No end time given; set to 1 hour
+
+==================================================
+Test case 15: Screenshot case: invitation PDF + agenda PDF + names + instruction -> one meeting
 ==================================================
 Message received: 18-12-2026
 
@@ -225,7 +432,7 @@ Output:
   Notes        : Times taken from the agenda (first to last session)
 
 ==================================================
-Test case 6: Invitation PDF alone (no time anywhere) -> all-day event on the right date
+Test case 16: Invitation PDF alone (no time anywhere) -> all-day event on the right date
 ==================================================
 Message received: 18-12-2026
 
@@ -265,7 +472,7 @@ Output:
   Notes        : No time found; added as an all-day event
 
 ==================================================
-Test case 7: Agenda alone (no date) is not added
+Test case 17: Agenda alone (no date) is not added
 ==================================================
 Message received: 18-12-2026
 
@@ -313,7 +520,7 @@ Output:
   Notes        : Times taken from the agenda (first to last session)
 
 ==================================================
-Test case 8: Two different meetings sent back to back stay separate
+Test case 18: Two different meetings sent back to back stay separate
 ==================================================
 Message received: 18-12-2026
 
@@ -340,7 +547,7 @@ Output:
   Notes        : (none)
 
 ==================================================
-Test case 9: Two different meetings sent back to back stay separate
+Test case 19: Two different meetings sent back to back stay separate
 ==================================================
 Message received: 18-12-2026
 
@@ -365,7 +572,7 @@ Output:
   Notes        : (none)
 
 ==================================================
-Test case 10: Description from a PDF: lines broken by the page edge are rejoined, registration link kept
+Test case 20: Description from a PDF: lines broken by the page edge are rejoined, registration link kept
 ==================================================
 Message received: 18-12-2026
 
@@ -434,7 +641,7 @@ Output:
   Notes        : Times taken from the agenda (first to last session)
 
 ==================================================
-Test case 11: Sending the same pasted invite twice asks first; the log is a plain text file
+Test case 21: Sending the same pasted invite twice asks first; the log is a plain text file
 ==================================================
 Message received: 26-12-2026
 
@@ -459,7 +666,7 @@ Output:
   Notes        : (none)
 
 ==================================================
-Test case 12: Sending the same pasted invite twice asks first; the log is a plain text file
+Test case 22: Sending the same pasted invite twice asks first; the log is a plain text file
 ==================================================
 Message received: 26-12-2026
 
@@ -485,7 +692,7 @@ Output:
   Notes        : (none)
 
 ==================================================
-Test case 13: Sending the same pasted invite twice asks first; the log is a plain text file
+Test case 23: Sending the same pasted invite twice asks first; the log is a plain text file
 ==================================================
 Message received: 26-12-2026
 
@@ -510,7 +717,7 @@ Output:
   Notes        : No end time given; set to 1 hour
 
 ==================================================
-Test case 14: A changed time for a title sent before asks first, then updates the same meeting (same ID, next revision)
+Test case 24: A changed time for a title sent before asks first, then updates the same meeting (same ID, next revision)
 ==================================================
 Message received: 26-12-2026
 
@@ -535,7 +742,7 @@ Output:
   Notes        : (none)
 
 ==================================================
-Test case 15: Cancel a sent meeting: same invite ID marked cancelled, to the same email IDs; then it is off the list
+Test case 25: Cancel a sent meeting: same invite ID marked cancelled, to the same email IDs; then it is off the list
 ==================================================
 Message received: 26-12-2026
 
@@ -549,7 +756,7 @@ Output:
   Cancels      : the sent invite titled "Example steering committee"
 
 ==================================================
-Test case 16: Numbered list pasted on the page: one meeting per item, the date line above shared
+Test case 26: Numbered list pasted on the page: one meeting per item, the date line above shared
 ==================================================
 Message received: 26-12-2026
 
@@ -573,7 +780,7 @@ Output:
   Notes        : No end time given; set to 1 hour
 
 ==================================================
-Test case 17: Numbered list pasted on the page: one meeting per item, the date line above shared
+Test case 27: Numbered list pasted on the page: one meeting per item, the date line above shared
 ==================================================
 Message received: 26-12-2026
 
@@ -597,7 +804,7 @@ Output:
   Notes        : No end time given; set to 1 hour
 
 ==================================================
-Test case 18: Numbered list pasted on the page: one meeting per item, the date line above shared
+Test case 28: Numbered list pasted on the page: one meeting per item, the date line above shared
 ==================================================
 Message received: 26-12-2026
 
@@ -621,7 +828,7 @@ Output:
   Notes        : (none)
 
 ==================================================
-Test case 19: Sample 1: Teams standup with year and AM on start only
+Test case 29: Sample 1: Teams standup with year and AM on start only
 ==================================================
 Message received: 18-12-2026
 
@@ -646,7 +853,7 @@ Output:
   Notes        : (none)
 
 ==================================================
-Test case 20: Sample 2: no year, pm on end only, long Teams link with underscores
+Test case 30: Sample 2: no year, pm on end only, long Teams link with underscores
 ==================================================
 Message received: 18-12-2026
 
@@ -672,7 +879,7 @@ Output:
   Notes        : (none)
 
 ==================================================
-Test case 21: Sample 3: physical venue, month-first date
+Test case 31: Sample 3: physical venue, month-first date
 ==================================================
 Message received: 18-12-2026
 
@@ -698,7 +905,7 @@ Output:
   Notes        : (none)
 
 ==================================================
-Test case 22: Sample 4: O/o venue and attendee list
+Test case 32: Sample 4: O/o venue and attendee list
 ==================================================
 Message received: 18-12-2026
 
@@ -725,7 +932,7 @@ Output:
   Notes        : (none)
 
 ==================================================
-Test case 23: One-line invite with DD/MM/YYYY and single time
+Test case 33: One-line invite with DD/MM/YYYY and single time
 ==================================================
 Message received: 18-12-2026
 
@@ -748,7 +955,7 @@ Output:
   Notes        : No end time given; set to 1 hour
 
 ==================================================
-Test case 24: Tomorrow and 24-hour hrs format
+Test case 34: Tomorrow and 24-hour hrs format
 ==================================================
 Message received: 18-12-2026
 
@@ -773,7 +980,7 @@ Output:
   Notes        : "tomorrow" counted from 18-12-2026 (the day the message was received). If the message came on another day, change "Message received".
 
 ==================================================
-Test case 25: Range crossing noon: 11:30 - 1 pm
+Test case 35: Range crossing noon: 11:30 - 1 pm
 ==================================================
 Message received: 18-12-2026
 
@@ -798,7 +1005,7 @@ Output:
   Notes        : (none)
 
 ==================================================
-Test case 26: Reschedule is not auto-added
+Test case 36: Reschedule is not auto-added
 ==================================================
 Message received: 18-12-2026
 
@@ -811,7 +1018,7 @@ Output:
   Status       : change (Message mentions a reschedule or cancellation)
 
 ==================================================
-Test case 27: Invite-like message without a time is flagged
+Test case 37: Invite-like message without a time is flagged
 ==================================================
 Message received: 18-12-2026
 
@@ -824,7 +1031,7 @@ Output:
   Status       : incomplete (No time found)
 
 ==================================================
-Test case 28: Ordinary chat is ignored
+Test case 38: Ordinary chat is ignored
 ==================================================
 Message received: 18-12-2026
 
@@ -837,7 +1044,7 @@ Output:
   Status       : none
 
 ==================================================
-Test case 29: Ordinary chat is ignored
+Test case 39: Ordinary chat is ignored
 ==================================================
 Message received: 18-12-2026
 
@@ -850,7 +1057,7 @@ Output:
   Status       : none
 
 ==================================================
-Test case 30: Formal invite with greeting and labelled fields
+Test case 40: Formal invite with greeting and labelled fields
 ==================================================
 Message received: 18-12-2026
 
@@ -877,7 +1084,7 @@ Output:
   Notes        : No end time given; set to 1 hour
 
 ==================================================
-Test case 31: A comma-separated list of names is read as participants, not the venue
+Test case 41: A comma-separated list of names is read as participants, not the venue
 ==================================================
 Message received: 18-12-2026
 
@@ -903,7 +1110,7 @@ Output:
   Notes        : (none)
 
 ==================================================
-Test case 32: A venue with commas is still a venue
+Test case 42: A venue with commas is still a venue
 ==================================================
 Message received: 18-12-2026
 
@@ -929,7 +1136,7 @@ Output:
   Notes        : (none)
 
 ==================================================
-Test case 33: Meeting ID and passcode go to the description
+Test case 43: Meeting ID and passcode go to the description
 ==================================================
 Message received: 22-12-2026
 
@@ -959,7 +1166,7 @@ Output:
   Notes        : (none)
 
 ==================================================
-Test case 34: Title is built from the sentence, never from "Meeting ID:"
+Test case 44: Title is built from the sentence, never from "Meeting ID:"
 ==================================================
 Message received: 22-12-2026
 
@@ -991,7 +1198,7 @@ Output:
                  No end time given; set to 1 hour
 
 ==================================================
-Test case 35: "Tomorrow" counts from the received date chosen on the page
+Test case 45: "Tomorrow" counts from the received date chosen on the page
 ==================================================
 Message received: 21-12-2026
 
@@ -1015,7 +1222,7 @@ Output:
                  No end time given; set to 1 hour
 
 ==================================================
-Test case 36: A WhatsApp timestamp gives the received date and is not read as the meeting time
+Test case 46: A WhatsApp timestamp gives the received date and is not read as the meeting time
 ==================================================
 Message received: 22-12-2026
 
@@ -1039,7 +1246,7 @@ Output:
                  No end time given; set to 1 hour
 
 ==================================================
-Test case 37: A WhatsApp timestamp gives the received date and is not read as the meeting time
+Test case 47: A WhatsApp timestamp gives the received date and is not read as the meeting time
 ==================================================
 Message received: 22-12-2026
 
@@ -1062,7 +1269,7 @@ Output:
   Notes        : "tomorrow" counted from 21-12-2026 (the WhatsApp timestamp). If the message came on another day, change "Message received".
 
 ==================================================
-Test case 38: A received date set by hand wins over the WhatsApp timestamp
+Test case 48: A received date set by hand wins over the WhatsApp timestamp
 ==================================================
 Message received: 20-12-2026
 
@@ -1086,7 +1293,7 @@ Output:
                  No end time given; set to 1 hour
 
 ==================================================
-Test case 39: An agenda row with "and" is not a list of participants
+Test case 49: An agenda row with "and" is not a list of participants
 ==================================================
 Message received: 22-12-2026
 
@@ -1112,7 +1319,7 @@ Output:
   Notes        : (none)
 
 ==================================================
-Test case 40: An agenda row with "and" is not a list of participants
+Test case 50: An agenda row with "and" is not a list of participants
 ==================================================
 Message received: 22-12-2026
 
@@ -1138,7 +1345,7 @@ Output:
   Notes        : (none)
 
 ==================================================
-Test case 41: One-line invite with commas and a bare weekday: Thursday, 1 hour, venue
+Test case 51: One-line invite with commas and a bare weekday: Thursday, 1 hour, venue
 ==================================================
 Message received: 23-12-2026
 
@@ -1162,7 +1369,7 @@ Output:
                  No end time given; set to 1 hour
 
 ==================================================
-Test case 42: One-line invite with next Wednesday, 1 hour
+Test case 52: One-line invite with next Wednesday, 1 hour
 ==================================================
 Message received: 23-12-2026
 
@@ -1186,7 +1393,7 @@ Output:
                  No end time given; set to 1 hour
 
 ==================================================
-Test case 43: One-line invite with abbreviated weekday (Wed) and 1-hour default
+Test case 53: One-line invite with abbreviated weekday (Wed) and 1-hour default
 ==================================================
 Message received: 23-12-2026
 
@@ -1210,7 +1417,7 @@ Output:
                  No end time given; set to 1 hour
 
 ==================================================
-Test case 44: No date at all: title, time and venue still read; the date is left to the person
+Test case 54: No date at all: title, time and venue still read; the date is left to the person
 ==================================================
 Message received: 23-12-2026
 
@@ -1233,7 +1440,7 @@ Output:
   Notes        : No end time given; set to 1 hour
 
 ==================================================
-Test case 45: Commas inside a date or a long sentence are not split
+Test case 55: Commas inside a date or a long sentence are not split
 ==================================================
 Message received: 23-12-2026
 
@@ -1257,7 +1464,7 @@ Output:
                  No end time given; set to 1 hour
 
 ==================================================
-Test case 46: Commas inside a date or a long sentence are not split
+Test case 56: Commas inside a date or a long sentence are not split
 ==================================================
 Message received: 23-12-2026
 
@@ -1280,7 +1487,7 @@ Output:
   Notes        : No end time given; set to 1 hour
 
 ==================================================
-Test case 47: WhatsApp list item: number, invisible marks, "@" and "onwards" stay out of the title
+Test case 57: WhatsApp list item: number, invisible marks, "@" and "onwards" stay out of the title
 ==================================================
 Message received: 23-12-2026
 
@@ -1304,7 +1511,7 @@ Output:
   Notes        : No end time given; set to 1 hour
 
 ==================================================
-Test case 48: Numbered WhatsApp list item: number prefix, time and venue
+Test case 58: Numbered WhatsApp list item: number prefix, time and venue
 ==================================================
 Message received: 23-12-2026
 
@@ -1327,7 +1534,7 @@ Output:
   Notes        : No end time given; set to 1 hour
 
 ==================================================
-Test case 49: Agenda: column headings and session rows are never the title
+Test case 59: Agenda: column headings and session rows are never the title
 ==================================================
 Message received: 23-12-2026
 
@@ -1358,7 +1565,7 @@ Output:
   Notes        : Times taken from the agenda (first to last session)
 
 ==================================================
-Test case 50: "Updated:", "Rescheduled:" and "Postponed:" are not part of the title; the message is read normally
+Test case 60: "Updated:", "Rescheduled:" and "Postponed:" are not part of the title; the message is read normally
 ==================================================
 Message received: 23-12-2026
 
@@ -1383,7 +1590,7 @@ Output:
   Notes        : (none)
 
 ==================================================
-Test case 51: "Updated:", "Rescheduled:" and "Postponed:" are not part of the title; the message is read normally
+Test case 61: "Updated:", "Rescheduled:" and "Postponed:" are not part of the title; the message is read normally
 ==================================================
 Message received: 23-12-2026
 
@@ -1407,7 +1614,7 @@ Output:
   Notes        : No end time given; set to 1 hour
 
 ==================================================
-Test case 52: "Updated:", "Rescheduled:" and "Postponed:" are not part of the title; the message is read normally
+Test case 62: "Updated:", "Rescheduled:" and "Postponed:" are not part of the title; the message is read normally
 ==================================================
 Message received: 23-12-2026
 
@@ -1430,7 +1637,7 @@ Output:
   Notes        : No end time given; set to 1 hour
 
 ==================================================
-Test case 53: "Updated:", "Rescheduled:" and "Postponed:" are not part of the title; the message is read normally
+Test case 63: "Updated:", "Rescheduled:" and "Postponed:" are not part of the title; the message is read normally
 ==================================================
 Message received: 23-12-2026
 
@@ -1444,7 +1651,7 @@ Output:
   Cancels      : the sent invite titled "Review meeting"
 
 ==================================================
-Test case 54: Google Calendar copy: comma in the title, names line, Teams boilerplate
+Test case 64: Google Calendar copy: comma in the title, names line, Teams boilerplate
 ==================================================
 Message received: 23-12-2026
 
@@ -1477,7 +1684,7 @@ Output:
   Notes        : (none)
 
 ==================================================
-Test case 55: A job title after a name goes in brackets; plain names and existing brackets stay as they are
+Test case 65: A job title after a name goes in brackets; plain names and existing brackets stay as they are
 ==================================================
 Message received: 23-12-2026
 
@@ -1507,7 +1714,7 @@ Output:
   Notes        : No end time given; set to 1 hour
 
 ==================================================
-Test case 56: "O/o ..." at the end of a title is the venue
+Test case 66: "O/o ..." at the end of a title is the venue
 ==================================================
 Message received: 23-12-2026
 
@@ -1532,7 +1739,7 @@ Output:
   Notes        : (none)
 
 ==================================================
-Test case 57: Cancellation messages: held back, with the meeting they are about
+Test case 67: Cancellation messages: held back, with the meeting they are about
 ==================================================
 Message received: 23-12-2026
 
@@ -1547,7 +1754,7 @@ Output:
   Cancels      : the sent invite titled "Quarterly example review"
 
 ==================================================
-Test case 58: Cancellation messages: held back, with the meeting they are about
+Test case 68: Cancellation messages: held back, with the meeting they are about
 ==================================================
 Message received: 23-12-2026
 
@@ -1561,7 +1768,7 @@ Output:
   Cancels      : the sent invite titled "Budget review"
 
 ==================================================
-Test case 59: Cancellation messages: held back, with the meeting they are about
+Test case 69: Cancellation messages: held back, with the meeting they are about
 ==================================================
 Message received: 23-12-2026
 
@@ -1575,7 +1782,7 @@ Output:
   Cancels      : the sent invite titled "Budget review"
 
 ==================================================
-Test case 60: Cancellation messages: held back, with the meeting they are about
+Test case 70: Cancellation messages: held back, with the meeting they are about
 ==================================================
 Message received: 23-12-2026
 

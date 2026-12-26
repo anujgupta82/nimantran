@@ -6,6 +6,8 @@ Meeting invites often come as WhatsApp messages or forwarded PDFs, not as calend
 
 **What it is:** a simple utility that runs in your browser. Paste a meeting invite, check the details it fills in, click **Send invite**, and the meeting shows up in your calendar.
 
+**New in version 2.0: automatic mode.** Choose the WhatsApp groups and contacts where invites come from, and Nimantran checks them a few times a day on its own. When an invite is clear, it sends the calendar invite for you. When it isn't sure, it waits for your OK.
+
 *Nimantran (निमंत्रण) means "invitation".*
 
 ![Nimantran in 12 seconds: paste the message, check the details, click Send invite, and the meeting is in your calendar](docs/demo.gif)
@@ -14,6 +16,10 @@ Meeting invites often come as WhatsApp messages or forwarded PDFs, not as calend
 
 ## Features
 
+- **Automatic mode (new in 2.0):** checks the WhatsApp chats you choose on a schedule you set, finds the invites among the ordinary messages, and sends, updates or cancels calendar invites on its own.
+- **Your OK when it isn't sure:** a weekday without a date, a missing time, a possible cancellation… these wait in **Needs your OK**, with the original message, who sent it and when. Nothing there is sent without your click.
+- **Only the chats you choose:** pick them from a searchable list (or type the name). Every other chat is never read.
+- **Activity:** a list of everything it did on its own, kept for 30 days.
 - **Paste and go:** paste a meeting message, and the title, date, time, venue, online link, participants and description fill in on their own.
 - **Reads the usual formats:** WhatsApp messages, copies of Google Calendar and Teams invites, one-line invites like `Review, Thursday 12 PM, CEO Office`, and numbered lists of several meetings.
 - **PDF and Word files:** drop an invitation letter and an agenda together. The date comes from the letter, the time from the agenda.
@@ -29,7 +35,8 @@ Meeting invites often come as WhatsApp messages or forwarded PDFs, not as calend
 
 ### Not done yet
 
-- **Reading invites straight from WhatsApp.** For now you copy and paste the message. Reading it automatically would need a bot on your WhatsApp account, which WhatsApp's rules don't allow for personal accounts.
+- **Telling you outside Nimantran when something needs your OK** (for example a Mac notification). For now, open the page and look at **Needs your OK**.
+- **Reading WhatsApp from your phone.** Automatic mode reads WhatsApp's **Mac app**, which must be installed and signed in. (A bot on your WhatsApp account would be against WhatsApp's rules for personal accounts, so Nimantran doesn't do that.)
 - **A Windows version.** Nimantran works on Mac only for now, because it sends through the Mac's Mail app.
 
 ---
@@ -39,6 +46,7 @@ Meeting invites often come as WhatsApp messages or forwarded PDFs, not as calend
 - **A Mac.** Nimantran is built for macOS for now.
 - **The Mail app on your Mac, with your email account added** (this could be any email account with which you are comfortable sending calendar invites to yourself, for example Gmail or your office email). Nimantran sends each invite through Mail, from the account you choose.
 - **Node.js** (free). Setup step 2 shows how to get it.
+- **For automatic mode: WhatsApp's Mac app**, signed in with your number (free, from the App Store or whatsapp.com).
 - **About 15 minutes**, one time only.
 
 ---
@@ -115,9 +123,9 @@ That's it. Nimantran now lives in a folder called **nimantran** in your home fol
 - Click the **Nimantran** icon in your **Dock**, or
 - open your browser and go to **http://localhost:3210**.
 
-Bookmark it (**Command + D**) so it's always one click away. This is what you'll see:
+Bookmark it (**Command + D**) so it's always one click away. This is what you'll see: **Automatic mode** at the top, and **Paste an invite yourself** below it (click it to open).
 
-![Empty Nimantran page](docs/screenshots/1-empty-page.png)
+![Nimantran when first opened](docs/screenshots/1-empty-page.png)
 
 </details>
 
@@ -146,7 +154,7 @@ Bookmark it (**Command + D**) so it's always one click away. This is what you'll
 <details>
 <summary><b>Step 7 – Send yourself a test invite</b></summary>
 
-1. Copy this and paste it into the big box on the left (**1. Paste the invite**):
+1. Click **Paste an invite yourself** to open it. Copy this and paste it into the big box on the left (**1. Paste the invite**):
    ```
    Test meeting
    24 December 2026
@@ -164,12 +172,61 @@ Everything works. Delete the test meeting from your calendar.
 
 </details>
 
+<details>
+<summary><b>Step 8 – Turn on automatic mode (optional, version 2.0)</b></summary>
+
+1. **Install WhatsApp on your Mac** (App Store, or whatsapp.com), open it and link it to your phone by scanning the QR code. Let it load your chats. Keep it signed in.
+2. In WhatsApp on the Mac, open **Settings → Storage and data** (or **Chats**) and turn on **auto-download for Documents**, so invitation PDFs land on your Mac.
+3. In Nimantran, open the **Watched chats** tab. The first time, macOS may ask whether **Nimantran may access data from other apps**: click **Allow**. If it shows a message about **Full Disk Access** instead, open **System Settings → Privacy & Security → Full Disk Access**, switch on **Nimantran** (click **+** and pick it from your Applications folder if it isn't listed), then click **Try again**.
+4. **Tick the groups and contacts** where meeting invites come from. Use the search box, or type a chat's exact name and click **Add**. Click **Save**. Only these chats are ever read.
+
+   ![Choosing which chats to watch](docs/screenshots/14-watched-chats.png)
+
+5. **Switch on Automatic mode** at the top.
+
+For the **first 3 days**, every invite it finds waits in **Needs your OK**, even the clear ones, so you can see how well it does. After that, clear invites go out on their own.
+
+Automatic mode sends to your **My IDs** group, from the account last used in **Send from**. So send one invite yourself first (Step 7).
+
+If WhatsApp's chat file can't be read, Nimantran says so and nothing else happens. Keep using **Paste an invite yourself**.
+
+</details>
+
 ---
 
 ## How to use it
 
 <details open>
-<summary><b>Send an invite (the everyday way)</b></summary>
+<summary><b>Automatic mode: what it does on its own, and what waits for you</b></summary>
+
+At the times in **Schedule**, Nimantran reads the new messages in your watched chats. A message is only looked at once it is **at least 5 minutes old** (in case the sender deletes it). Each message ends up in one of three places:
+
+| What the message is | What happens |
+|---|---|
+| A **clear invite**: a title, a written date (or "today" / "tomorrow") and a time | **Sent on its own** to My IDs. A change of time **updates** the meeting already sent; a clear "Cancelled" **cancels** it |
+| An invite with **something unclear**: a weekday without a date ("Thursday"), no date, no time, a change mentioned mid-sentence, a possible cancellation | Waits in **Needs your OK** |
+| **Not an invite**: chat, "Ok noted", questions, deadlines ("submit by 5 pm"), reminders ("starts in 10 mins") | Ignored. Not stored anywhere |
+
+The same invite forwarded twice, or a meeting already in your calendar, is not sent again.
+
+**Needs your OK** shows each waiting invite with the **original message**, **which chat and who sent it**, **when it came**, **why it's waiting**, and the details Nimantran read (you can correct them). Click **Send** or **Ignore**. Nothing here is ever sent without your click.
+
+![Needs your OK](docs/screenshots/15-needs-your-ok.png)
+
+**Activity** lists everything it sent, updated, cancelled or skipped on its own, kept for 30 days.
+
+![Activity](docs/screenshots/16-activity.png)
+
+**Schedule** sets the check times (India time). Set out of the box: Monday to Friday 08:00, every hour 10:00–16:00, then 18:00, 20:00 and 22:00; Saturday and Sunday 10:00, 14:00, 18:00 and 22:00. If the Mac is asleep at a check time, it checks once as soon as it wakes. **Check now** checks straight away.
+
+![Schedule](docs/screenshots/17-schedule.png)
+
+</details>
+
+<details>
+<summary><b>Send an invite yourself (paste and send)</b></summary>
+
+Open **Paste an invite yourself** at the bottom of the page.
 
 1. **Copy** the meeting message from WhatsApp (long-press the message → **Copy**, or select the text on WhatsApp for Mac).
 2. **Paste** it into the big box on the left. In a second, the right side fills in: title, date, start and end time, venue, online link, participants, and a description (Meeting ID, passcode and anything else).
@@ -316,6 +373,11 @@ A message that starts with **Updated:**, **Rescheduled:** or **Postponed:** is r
 
 | Problem | What to do |
 |---|---|
+| **Watched chats** says WhatsApp's Mac app was not found | Install WhatsApp from the App Store or whatsapp.com, open it, link it to your phone and let it load your chats. Click **Try again**. |
+| **Watched chats** says macOS did not let Nimantran read WhatsApp's chat file | **System Settings → Privacy & Security → Full Disk Access** → switch on **Nimantran** (add it with **+** from your Applications folder). Click **Try again**. |
+| **Watched chats** says the chat file is laid out differently | WhatsApp has changed something. Automatic mode can't run until Nimantran is updated; use **Paste an invite yourself** meanwhile. |
+| Automatic mode found nothing, though an invite came | Is the Mac awake and **WhatsApp on the Mac** up to date with your phone (open it and check the message is there)? Is that chat ticked in **Watched chats**? Was the message under 5 minutes old? Click **Check now**. |
+| A PDF invite waits with "not downloaded" | Open that chat in WhatsApp on the Mac and click the PDF once to download it. Turn on auto-download for Documents (Setup Step 8). |
 | The page doesn't open | Click the Nimantran icon in the Dock and wait 10 seconds. Still nothing? Run Setup Step 4 again. |
 | "Send from" says **No accounts found** | Open the Mail app once and check your account is there (Setup Step 1). Then click **↻ Refresh**. |
 | "Not allowed to control Mail" | Open **System Settings → Privacy & Security → Automation → Nimantran** and switch on **Mail**. Click **↻ Refresh**. |
@@ -365,6 +427,9 @@ This removes the app, the auto-start and all saved data.
   - `book.json`: your email IDs, groups and settings
   - `sent-log.txt`: a list of the invites you sent, updated and cancelled, used for the "already sent", "is this an update?" and **Sent invites** features (you can open it in TextEdit)
   - `sent-details.json`: the details of each invite as last sent, so an update can keep what the new message leaves out
+  - `watch.json`: the chats you chose to watch (names and WhatsApp IDs only)
+  - `auto.json`, `pending.json`, `activity.json`: automatic mode's settings, what waits for your OK, and the last 30 days of Activity
+- **WhatsApp (automatic mode):** Nimantran reads WhatsApp's own chat file on your Mac, **read-only**, from a temporary copy that is **deleted straight after each check**. It only asks that file for messages from your **watched chats**. Messages that aren't invites are not stored. Nothing is ever written to WhatsApp, and nothing is sent to WhatsApp's servers.
 - **No AI or online service:** messages are read on your Mac with fixed rules.
 - **Only Mail sends:** the only thing that leaves your Mac is the invite email, sent by Mail from your own account.
 - **Only your Mac can open the page:** it answers this Mac only, not other computers on the network.
@@ -411,7 +476,7 @@ The file is made from the tests, so it always matches the code. To make it again
 
 ```
 npm install
-npm test                         # 66 checks: reading messages, PDFs, the page's API, sending (with a stand-in for Mail)
+npm test                         # 71 checks: reading messages, PDFs, the page's API, sending (stand-in for Mail), automatic mode (made-up WhatsApp file)
 npm run test-cases               # writes docs/test-cases.txt: each test message and what Nimantran read from it
 INVITE_NO_MAIL=1 npm start       # run without Mail, e.g. on Linux; open http://localhost:3210
 ```
@@ -425,6 +490,11 @@ INVITE_NO_MAIL=1 npm start       # run without Mail, e.g. on Linux; open http://
 | `src/senders/mac-mail.js` | Lists Mail's accounts and sends through Mail (AppleScript) |
 | `src/sentlog.js` | `sent-log.txt` and `sent-details.json`: "already sent", "is this an update?", the Sent invites list |
 | `src/merge.js` | Updates: keeps from the earlier invite what the new message leaves out |
+| `src/actions.js` | Send, update and cancel: shared by the Send button and automatic mode |
+| `src/meeting.js` | Turns a reading into the meeting fields shown and sent |
+| `src/whatsapp.js` | Reads WhatsApp's Mac chat file (read-only copy): chat names, new messages from watched chats, downloaded documents |
+| `src/auto.js` | Automatic mode: schedule, sure / unsure / ignore rules, trial, Needs your OK, Activity |
+| `test/helpers/fake-whatsapp.js` | Builds a made-up WhatsApp chat file for the tests |
 | `src/store.js` | Email IDs, groups, settings (`data/book.json`) |
 | `src/server.js`, `src/public/index.html` | The page and its API (answers only this Mac) |
 | `scripts/install.sh` | Install or update into `~/nimantran` and start the app |
