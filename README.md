@@ -1,12 +1,10 @@
-# Nimantran
+# Nimantran *Nimantran (निमंत्रण) means "invitation".*
 
 **Convert meeting invites on WhatsApp to calendar invites on email.**
 
 Meeting invites often come as WhatsApp messages or forwarded PDFs, not as calendar invites. So they never show up in your calendar, and you have to type every meeting in by hand or risk missing it. Nimantran fixes that: paste the message, and the meeting lands in your calendar.
 
-**What it is:** a simple utility that runs in your browser. Paste a meeting invite, check the details it fills in, click **Send invite**, and the meeting shows up in your calendar.
-
-*Nimantran (निमंत्रण) means "invitation".*
+**What it is:** a simple utility that runs in your browser. Paste a meeting invite, check the details it fills in, click **Send invite**, and the meeting shows up in your calendar. This is exactly as shown in GIF below: 
 
 ![Nimantran in 12 seconds: paste the message, check the details, click Send invite, and the meeting is in your calendar](docs/demo.gif)
 
