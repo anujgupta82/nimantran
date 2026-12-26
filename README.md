@@ -27,12 +27,12 @@ This is exactly as shown in GIF below:
 - **Clear confirmation:** a big "Invite sent" box tells you what went, to whom and from which account.
 - **Starts with your Mac:** always at the same address in your browser, nothing to launch.
 
-### Not done yet
+### Not done yet (WIP)
 
 - **Reading invites straight from WhatsApp.** For now you copy and paste the message. Reading it automatically would need a bot on your WhatsApp account, which WhatsApp's rules don't allow for personal accounts.
+- Ideal way to build this is as agent inside your Whatsapp that saves you the pain of noticing the invite, copy pasting etc. The challenge is that WhatsApp does not allow agents/bots inside your Whatsapp and chances are high your Meta will ban your Whatsapp number. This is work in progress but would take time (I am trying a way that this does not requires Whatsapp business number. 
 - **A Windows version.** Today Nimantran works on Mac only for now, because it sends through the Mac's Mail app.
 - **Windows version** is work in progress.
-- Ideal way to build this is as agent inside your Whatsapp that saves you the pain of noticing the invite, copy pasting etc. The challenge is that WhatsApp does not allow agents/bots inside your Whatsapp and chances are high your Meta will ban your Whatsapp number. This is work in progress but would take time (I am trying a way that this does not requires Whatsapp business number. 
 
 ---
 
