@@ -4,7 +4,9 @@
 
 Meeting invites often come as WhatsApp messages or forwarded PDFs, not as calendar invites. So they never show up in your calendar, and you have to type every meeting in by hand or risk missing it. Nimantran fixes that: paste the message, and the meeting lands in your calendar.
 
-**What it is:** a simple utility that runs in your browser. Paste a meeting invite, check the details it fills in, click **Send invite**, and the meeting shows up in your calendar. This is exactly as shown in GIF below: 
+**What it is:** a simple utility that runs in your browser. Paste a meeting invite, check the details it fills in, click **Send invite**, and the meeting shows up in your calendar. You can choose/set any email id to make this utility work
+
+This is exactly as shown in GIF below: 
 
 ![Nimantran in 12 seconds: paste the message, check the details, click Send invite, and the meeting is in your calendar](docs/demo.gif)
 
@@ -28,7 +30,9 @@ Meeting invites often come as WhatsApp messages or forwarded PDFs, not as calend
 ### Not done yet
 
 - **Reading invites straight from WhatsApp.** For now you copy and paste the message. Reading it automatically would need a bot on your WhatsApp account, which WhatsApp's rules don't allow for personal accounts.
-- **A Windows version.** Nimantran works on Mac only for now, because it sends through the Mac's Mail app.
+- **A Windows version.** Today Nimantran works on Mac only for now, because it sends through the Mac's Mail app.
+- **Windows version** is work in progress.
+- Ideal way to build this is as agent inside your Whatsapp that saves you the pain of noticing the invite, copy pasting etc. The challenge is that WhatsApp does not allow agents/bots inside your Whatsapp and chances are high your Meta will ban your Whatsapp number. This is work in progress but would take time (I am trying a way that this does not requires Whatsapp business number. 
 
 ---
 
