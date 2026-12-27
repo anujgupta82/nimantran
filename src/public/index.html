@@ -168,7 +168,7 @@
     <div class="tabs" role="tablist">
       <button data-atab="waiting" class="on">Needs your OK<span class="count hidden" id="waitCount">0</span></button>
       <button data-atab="activity">Activity</button>
-      <button data-atab="watch">Watched chats</button>
+      <button data-atab="watch">Who's watched</button>
       <button data-atab="schedule">Schedule</button>
     </div>
     <div class="tabpane" id="atab-waiting"></div>
@@ -767,7 +767,7 @@ function renderSettingsTab() {
 // ==================== automatic mode (v2.0) ====================
 let autoTab = 'waiting';
 let autoSt = null;
-const TYPE_LABEL = { sent: 'Sent', updated: 'Updated', cancelled: 'Cancelled', waiting: 'Needs your OK', skipped: 'Skipped', ignored: 'Ignored', error: 'Problem' };
+const TYPE_LABEL = { suggested: 'Suggestions', watching: 'Who\'s watched', sent: 'Sent', updated: 'Updated', cancelled: 'Cancelled', waiting: 'Needs your OK', skipped: 'Skipped', ignored: 'Ignored', error: 'Problem' };
 function fmtTime(iso) {
   if (!iso) return '';
   const d = new Date(iso);
@@ -787,9 +787,10 @@ async function autoLoad() {
   $('autoOn').checked = st.enabled;
   const parts = [];
   if (!st.enabled) {
-    parts.push(st.watching ? `<b>Off.</b> Watching ${st.watching} chat${st.watching === 1 ? '' : 's'} once you switch it on.` : '<b>Off.</b> First choose the chats to watch in <b>Watched chats</b>, then switch it on.');
+    parts.push(st.hasRules ? '<b>Off.</b> Switch it on to start checking the chats in <b>Who\'s watched</b>.' : '<b>Off.</b> First choose who to watch in <b>Who\'s watched</b>, then switch it on.');
   } else {
-    parts.push(`<b>On</b> · watching ${st.watching} chat${st.watching === 1 ? '' : 's'}`);
+    const wc = st.watchCounts;
+    parts.push(wc ? `<b>On</b> · watching ${wc.groups} group${wc.groups === 1 ? '' : 's'} and ${wc.people} ${wc.people === 1 ? 'person' : 'people'}` : '<b>On</b>');
     if (st.nextRun) parts.push(`next check <b>${fmtTime(st.nextRun)}</b>`);
     if (st.lastRun && st.lastResult) {
       const r = st.lastResult;
@@ -805,9 +806,9 @@ async function autoLoad() {
 }
 $('autoOn').addEventListener('change', async () => {
   const on = $('autoOn').checked;
-  if (on && autoSt && !autoSt.watching) {
+  if (on && autoSt && !autoSt.hasRules) {
     $('autoOn').checked = false;
-    status('autoMsg', 'warn', 'Choose at least one chat to watch first.');
+    status('autoMsg', 'warn', 'Choose who to watch first, in "Who\'s watched".');
     showAutoTab('watch'); return;
   }
   try { await api('PUT', '/api/auto', { enabled: on }); } catch (e) { status('autoMsg', 'bad', e.message); }
@@ -896,56 +897,231 @@ async function renderActivity() {
       el('td', { class: 'muted' }, a.detail || ''))))));
 }
 
-// ----- Watched chats -----
-let allChats = [], watched = new Map(), chatFilter = '', onlyWatched = false;
+// ----- Who's watched (v2.1): the watched list is only what you approved; suggestions help -----
+let wview = 'people', wsearch = '', wlist = null;
+const STATUS = { watched: ['✓', 'watched', 'sent'], new: ['✚', 'not watched yet', 'waiting'], nochat: ['⚠', 'no chat with you yet', 'error'] };
+const pill = (st) => el('span', { class: 'badge ' + STATUS[st][2], title: STATUS[st][1] }, STATUS[st][0] + ' ' + STATUS[st][1]);
+const wbtn = (label, onclick, cls = 'light') => el('button', { class: cls, onclick }, label);
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+async function wpost(url, body) { return api('POST', url, body); }
+const wtitle = (t) => el('h3', { style: 'margin:6px 0 10px' }, t);
+const wback = () => wbtn('← Back to the list', renderWatch);
+const wbad = (m) => el('div', { class: 'status bad', style: 'display:block' }, m);
+
+// a list of tickable rows with a live "Add n" / "Remove n" button
+function tickList(items, row, { action, actionLabel, preTicked = () => false, locked = () => false }) {
+  const ticks = new Map();
+  const btn = el('button', {}, '');
+  const count = () => { const n = [...ticks.values()].filter(({ cb, it }) => cb.checked && !locked(it)).length; btn.textContent = actionLabel(n); btn.disabled = !n; };
+  const rows = items.map((it) => {
+    const cb = el('input', { type: 'checkbox' }); cb.checked = locked(it) || preTicked(it); cb.disabled = locked(it);
+    cb.addEventListener('change', count); ticks.set(it.jid, { cb, it });
+    return el('label', { class: 'chatrow' }, cb, ...row(it));
+  });
+  const setAll = (v) => { ticks.forEach(({ cb, it }) => { if (!locked(it)) cb.checked = v; }); count(); };
+  btn.onclick = () => action([...ticks.values()].filter(({ cb, it }) => cb.checked && !locked(it)).map(({ it }) => it));
+  count();
+  return { list: el('div', { class: 'chatlist' }, ...rows), btn, all: el('span', {}, wbtn('Tick all', () => setAll(true)), ' ', wbtn('Untick all', () => setAll(false))), ticked: () => [...ticks.values()].filter(({ cb, it }) => cb.checked && !locked(it)).map(({ it }) => it) };
+}
+
 async function renderWatch() {
   const pane = $('atab-watch');
-  pane.replaceChildren(el('p', { class: 'muted' }, 'Reading your chat names from WhatsApp…'));
-  const [r, w] = await Promise.all([api('GET', '/api/wa/chats'), api('GET', '/api/watch')]);
-  watched = new Map(w.chats.map((c) => [c.jid, c]));
-  if (!r.ok) {
-    pane.replaceChildren(el('div', { class: 'status bad', style: 'display:block' }, r.message),
-      el('p', {}, el('button', { class: 'light', onclick: renderWatch }, 'Try again'), '  Until this works, use "Paste an invite yourself" below.'));
+  pane.replaceChildren(el('p', { class: 'muted' }, 'Reading your WhatsApp chat list…'));
+  let r;
+  try { r = await api('GET', '/api/watch'); } catch (e) { pane.replaceChildren(el('p', {}, e.message)); return; }
+  if (!r.ok) { pane.replaceChildren(wbad(r.message), el('p', {}, wbtn('Try again', renderWatch), '  Until this works, use "Paste an invite yourself" below.')); return; }
+  wlist = r;
+  const c = r.counts;
+  const head = el('div', { style: 'display:flex;flex-wrap:wrap;align-items:center;gap:10px' },
+    el('div', { style: 'flex:1 1 320px' }, el('b', { style: 'font-size:16px' }, `Watching ${plural(c.groups, 'group', 'groups')} and ${plural(c.people, 'person', 'people')}`),
+      c.suggested ? el('span', { class: 'badge waiting', style: 'margin-left:8px;cursor:pointer', onclick: () => { wview = 'suggested'; renderWatchView(); } }, `✚ ${c.suggested} suggested`) : '',
+      c.unlinked ? el('span', { class: 'badge error', style: 'margin-left:8px;cursor:pointer', onclick: () => { wview = 'nochat'; renderWatchView(); } }, `⚠ ${c.unlinked} with no chat yet`) : ''),
+    el('div', { style: 'display:flex;flex-wrap:wrap;gap:6px' }, wbtn('+ Search and add chats', byHand, ''), wbtn('+ Add from a group\'s members', () => fromGroup()), wbtn('Suggest from a person', () => suggestWizard())));
+  const views = [['groups', `Watched groups (${r.groups.length})`], ['people', `Watched people (${r.people.length})`], ['suggested', `Suggested (${c.suggested})`], ['nochat', `No chat yet (${r.unlinked.length})`], ['sources', `Suggesting from (${r.sources.length})`]];
+  const seg = el('div', { class: 'tabs', style: 'margin-top:12px' }, ...views.map(([k, label]) => el('button', { 'data-wv': k, onclick: () => { wview = k; renderWatchView(); } }, label)));
+  const search = el('input', { type: 'text', placeholder: 'Search this list by name or group…', value: wsearch });
+  search.addEventListener('input', () => { wsearch = search.value; renderWatchView(); });
+  pane.replaceChildren(el('p', { class: 'muted', style: 'margin-top:0' }, 'Only the chats in your watched list are read: nothing joins it unless you add it, and you can remove anything. Suggestions are only suggestions.'),
+    head, seg, el('div', { style: 'margin:8px 0' }, search), el('div', { id: 'wview' }));
+  renderWatchView();
+}
+function renderWatchView() {
+  const box = $('wview'); if (!box || !wlist) return;
+  document.querySelectorAll('#atab-watch [data-wv]').forEach((b) => b.classList.toggle('on', b.dataset.wv === wview));
+  const q = wsearch.toLowerCase();
+  const match = (...t) => !q || t.flat().join(' ').toLowerCase().includes(q);
+  const empty = (t) => el('p', { class: 'muted' }, q ? 'Nothing matches.' : t);
+  const refresh = async () => { await renderWatch(); autoLoad(); };
+  const removeBtn = (items) => wbtn(`✕ Remove ${items.length > 1 ? items.length + ' ticked' : ''}`.trim(), async () => { await wpost('/api/watch/remove', { jids: items.map((x) => x.jid) }); refresh(); }, 'danger');
+  if (wview === 'groups' || wview === 'people') {
+    const list = wview === 'groups' ? wlist.groups.filter((g) => match(g.name, g.via || '')) : wlist.people.filter((p) => match(p.name, p.groups, p.via || ''));
+    if (!list.length) { box.replaceChildren(empty(wview === 'groups' ? 'No groups yet. Add some with the buttons above, or from Suggested.' : 'No people yet. Add some with the buttons above, or from Suggested.')); return; }
+    const t = tickList(list, (it) => wview === 'groups'
+      ? [el('span', {}, el('b', {}, it.name)), it.count != null ? el('span', { class: 'badge' }, `${it.count} members`) : '', el('span', { class: 't' }, it.via || ''),
+        wbtn('Members…', (e) => { e.preventDefault(); fromGroup(it); })]
+      : [el('span', {}, el('b', {}, it.name)), it.linked ? '' : pill('nochat'), el('span', { class: 't' }, [it.groups.length ? 'in ' + it.groups.join(', ') : '', it.via].filter(Boolean).join(' · '))],
+    { action: async (items) => { if (!confirm(`Stop watching ${items.length === 1 ? items[0].name : items.length + ' chats'}? Its messages won't be read any more.`)) return; await wpost('/api/watch/remove', { jids: items.map((x) => x.jid) }); refresh(); },
+      actionLabel: (n) => (n ? `✕ Remove ${plural(n, 'ticked chat', 'ticked chats')}` : '✕ Remove ticked') });
+    t.btn.className = 'danger';
+    box.replaceChildren(el('p', { class: 'muted', style: 'margin:0 0 6px' }, wview === 'groups' ? 'Every message in these groups is read, whoever sends it.' : 'Your direct chats with these people are read.'), t.list, el('div', { style: 'margin-top:8px;display:flex;gap:8px' }, t.btn, t.all));
+  }
+  if (wview === 'suggested') {
+    const sg = wlist.suggested.groups.filter((g) => match(g.name, g.why)), sp = wlist.suggested.people.filter((p) => match(p.name, p.groups, p.why));
+    if (!wlist.sources.length) { box.replaceChildren(el('p', {}, 'Click ', el('b', {}, 'Suggest from a person'), ' and pick someone, for example your senior. The groups you share with them, and the people in those groups, then show up here as suggestions. Nothing is watched until you add it.')); return; }
+    if (!sg.length && !sp.length) { box.replaceChildren(empty('No suggestions: everything suggested is already watched.')); return; }
+    const add = async (items) => { await wpost('/api/watch/add', { chats: items.map((x) => ({ jid: x.jid, name: x.name, type: x.count != null ? 'group' : 'contact' })), via: 'Added from suggestions' }); refresh(); };
+    const all = [...sg, ...sp];
+    const t = tickList(all, (it) => [el('span', {}, el('b', {}, it.name)), el('span', { class: 'badge' }, it.count != null ? `Group · ${it.count} members` : 'Person'),
+      it.count == null && !it.hasChat ? pill('nochat') : '', el('span', { class: 't' }, [it.groups && it.groups.length ? 'in ' + it.groups.join(', ') : '', it.why.join(' · ')].filter(Boolean).join(' · '))],
+    { action: add, actionLabel: (n) => (n ? `✚ Add ${plural(n, 'ticked chat', 'ticked chats')} to the watched list` : '✚ Add ticked to the watched list') });
+    box.replaceChildren(el('p', { class: 'muted', style: 'margin:0 0 6px' }, `${plural(sg.length, 'group', 'groups')} and ${plural(sp.length, 'person', 'people')} suggested from the people in "Suggesting from". Anyone you leave here, or removed before, simply stays suggested and is not read.`),
+      t.list, el('div', { style: 'margin-top:8px;display:flex;gap:8px' }, t.btn, t.all));
+  }
+  if (wview === 'nochat') {
+    const opts = (wlist.phoneChats || []).map((c) => el('option', { value: c.jid }, c.name));
+    const list = wlist.unlinked.filter((p) => match(p.name, p.groups));
+    box.replaceChildren(el('p', { class: 'muted', style: 'margin-top:0' }, `${plural(wlist.unlinked.length, 'watched person has', 'watched people have')} no chat with you under the ID WhatsApp uses for them. If they send you a direct message, it will be read. If you have an OLDER direct chat with one of them (stored by phone number), pick it to link it, so that chat is read too.`),
+      list.length ? el('table', { class: 'act' }, el('thead', {}, el('tr', {}, el('th', {}, 'Person'), el('th', {}, 'In watched groups'), el('th', {}, 'Link to your older chat'), el('th', {}, ''))),
+        el('tbody', {}, ...list.map((p) => {
+          const sel = el('select', {}, el('option', { value: '' }, 'Choose a chat…'), ...opts.map((o) => o.cloneNode(true)));
+          return el('tr', {}, el('td', {}, el('b', {}, p.name)), el('td', { class: 'muted' }, p.groups.join(', ')),
+            el('td', { style: 'white-space:nowrap' }, sel, ' ', wbtn('Link', async () => { if (!sel.value) return; await wpost('/api/watch/link', { memberJid: p.jid, chatJid: sel.value }); renderWatch(); })),
+            el('td', {}, removeBtn([p])));
+        }))) : empty('Everyone watched has a chat with you.'));
+  }
+  if (wview === 'sources') {
+    const list = wlist.sources.filter((x) => match(x.name));
+    box.replaceChildren(el('p', { class: 'muted', style: 'margin-top:0' }, 'Suggestions come from these people: the groups you share with them, and the people in those groups. As their groups change, the suggestions change. This list never adds anything to the watched list by itself.'),
+      list.length ? el('table', { class: 'act' }, el('tbody', {}, ...list.map((x) => el('tr', {},
+        el('td', {}, el('b', {}, x.name), x.pickedGroups ? el('div', { class: 'muted' }, 'Older chat stored by number: groups picked by you') : ''),
+        el('td', {}, plural(x.groups, 'shared group', 'shared groups')),
+        el('td', { style: 'text-align:right;white-space:nowrap' }, wbtn('See suggestions', () => suggestWizard({ jid: x.jid, name: x.name })), ' ',
+          wbtn('✕ Stop suggesting', async () => { await wpost('/api/watch/source/remove', { jid: x.jid }); renderWatch(); }, 'danger')))))) : empty('Nobody yet. Click "Suggest from a person".'));
+  }
+}
+
+// Suggest from a person: 1) pick the person 2) groups you share with them 3) everyone in those groups. You tick what to add.
+async function suggestWizard(start) {
+  const pane = $('atab-watch');
+  const step1 = async () => {
+    const chats = (await api('GET', '/api/wa/chats')).chats || [];
+    const people = chats.filter((c) => c.type === 'contact');
+    const s = el('input', { type: 'text', placeholder: 'Search your contacts…' });
+    const list = el('div', { class: 'chatlist' });
+    const draw = () => {
+      const q = s.value.toLowerCase();
+      list.replaceChildren(...people.filter((c) => !q || c.name.toLowerCase().includes(q)).slice(0, 300).map((c) =>
+        el('div', { class: 'chatrow', onclick: () => step2(c) }, el('span', {}, c.name), el('span', { class: 't' }, c.lastAt ? 'last message ' + fmtTime(c.lastAt) : ''))));
+    };
+    s.addEventListener('input', draw);
+    pane.replaceChildren(wback(), wtitle('Suggest from a person: 1 · Pick the person'),
+      el('p', { class: 'muted', style: 'margin-top:0' }, 'For example your senior. You will see the groups you share with them and everyone in those groups, and choose what to watch.'), s, list);
+    draw(); s.focus();
+  };
+  const step2 = async (person, picked) => {
+    pane.replaceChildren(wback(), el('p', { class: 'muted' }, `Finding the groups you share with ${person.name}…`));
+    const pv = await wpost('/api/watch/preview', { jid: person.jid, groups: picked });
+    if (!pv.ok) { pane.replaceChildren(wback(), wbad(pv.message)); return; }
+    if (pv.pickGroups) return pickGroups(person, pv);
+    const t = tickList(pv.groups, (g) => [el('span', {}, el('b', {}, g.name)), el('span', { class: 'badge' }, `${g.count} members`), pill(g.status)],
+      { locked: (g) => g.status === 'watched', action: () => {}, actionLabel: (n) => '' });
+    pane.replaceChildren(wback(), wtitle(`${pv.person.name}: 2 · Groups you share (${pv.groups.length})`),
+      pv.groups.length ? el('p', { class: 'muted', style: 'margin-top:0' }, 'Tick the groups to watch. Every message in a watched group is read. Untick all if you only want some of the people (next step).') : el('p', {}, `No shared groups found for ${pv.person.name}.`),
+      pv.groups.length ? t.all : '', t.list,
+      el('div', { style: 'margin-top:10px' }, wbtn('Next: see everyone in these groups →', () => step3(pv, t.ticked(), picked), '')));
+  };
+  const pickGroups = (person, pv) => {
+    const t = tickList(pv.allGroups, (g) => [el('span', {}, g.name), el('span', { class: 't' }, `${g.count} members`)], { action: (gs) => step2(person, gs.map((g) => g.jid)), actionLabel: (n) => `Next → (${plural(n, 'group', 'groups')})` });
+    const s = el('input', { type: 'text', placeholder: 'Search your groups…' });
+    s.addEventListener('input', () => { const q = s.value.toLowerCase(); t.list.querySelectorAll('.chatrow').forEach((r) => { r.style.display = !q || r.textContent.toLowerCase().includes(q) ? '' : 'none'; }); });
+    pane.replaceChildren(wback(), wtitle(`${person.name}: 2 · Pick their groups`),
+      el('p', { class: 'muted', style: 'margin-top:0' }, `Your chat with ${person.name} is an older one stored by phone number, so WhatsApp can't tell which groups they're in. Tick the groups you share with them.`),
+      s, t.list, el('div', { style: 'margin-top:10px' }, t.btn));
+  };
+  const step3 = (pv, groupsToAdd, picked) => {
+    const people = new Map();
+    const me = pv.person;
+    people.set(me.jid, { jid: me.jid, name: me.name, status: me.status, groups: [] });
+    for (const g of pv.groups) for (const m of g.members) {
+      const e = people.get(m.jid) || { ...m, groups: [] }; if (!e.groups.includes(g.name)) e.groups.push(g.name); people.set(m.jid, e);
+    }
+    const list = [...people.values()].sort((a, b) => (a.jid === me.jid ? -1 : b.jid === me.jid ? 1 : a.name.localeCompare(b.name)));
+    const n = { watched: 0, new: 0, nochat: 0 }; list.forEach((m) => { n[m.status]++; });
+    const keep = el('input', { type: 'checkbox', checked: true });
+    const t = tickList(list, (m) => [el('span', {}, m.jid === me.jid ? el('b', {}, m.name) : m.name), pill(m.status), el('span', { class: 't' }, m.groups.join(', '))], {
+      locked: (m) => m.status === 'watched',
+      action: async (ms) => {
+        const chats = [...groupsToAdd.map((g) => ({ jid: g.jid, name: g.name, type: 'group' })), ...ms.map((m) => ({ jid: m.jid, name: m.name, type: 'contact' }))];
+        if (chats.length) await wpost('/api/watch/add', { chats, via: `Suggested from ${me.name}` });
+        if (keep.checked) await wpost('/api/watch/source', { jid: me.jid, name: me.name, groups: picked });
+        wview = ms.length || !groupsToAdd.length ? 'people' : 'groups';
+        await renderWatch(); await autoLoad();
+        status('autoMsg', 'good', `Added ${plural(groupsToAdd.length, 'group', 'groups')} and ${plural(ms.length, 'person', 'people')} to the watched list.` + (keep.checked ? ` Others from ${me.name} stay under Suggested.` : ''));
+      },
+      actionLabel: (k) => `✚ Add ${plural(groupsToAdd.length, 'group', 'groups')} and ${plural(k, 'person', 'people')} to the watched list`,
+    });
+    t.btn.disabled = false; t.list.addEventListener('change', () => { t.btn.disabled = false; });
+    pane.replaceChildren(wback(), wtitle(`${me.name}: 3 · Everyone in those groups`),
+      el('p', {}, el('b', {}, plural(list.length, 'person', 'people')), ` in ${plural(pv.groups.length, 'shared group', 'shared groups')}: `, pill('watched'), ` ${n.watched}  `, pill('new'), ` ${n.new}  `, pill('nochat'), ` ${n.nochat}`),
+      el('p', { class: 'muted', style: 'margin-top:0' }, 'Tick the people to watch (their direct chats with you are read). ⚠ means WhatsApp has no chat with you under their ID yet: if they message you later, it will be read.'),
+      t.all, t.list,
+      el('label', { class: 'check', style: 'margin:10px 0' }, keep, ` Keep suggesting from ${me.name}: anyone not added stays under Suggested, and new groups and members show up there too`),
+      el('div', { style: 'display:flex;gap:8px' }, t.btn, wbtn('Cancel', renderWatch)));
+  };
+  if (start) step2(start); else step1();
+}
+
+// Add from a group's members: pick a group, tick people (and the group itself if you like)
+async function fromGroup(group) {
+  const pane = $('atab-watch');
+  if (!group || !group.jid) {
+    pane.replaceChildren(wback(), el('p', { class: 'muted' }, 'Reading your groups…'));
+    const r = await api('GET', '/api/wa/groups');
+    if (!r.ok) { pane.replaceChildren(wback(), wbad(r.message)); return; }
+    const s = el('input', { type: 'text', placeholder: 'Search your groups…' });
+    const list = el('div', { class: 'chatlist' });
+    const draw = () => { const q = s.value.toLowerCase(); list.replaceChildren(...r.groups.filter((g) => !q || g.name.toLowerCase().includes(q)).slice(0, 400).map((g) => el('div', { class: 'chatrow', onclick: () => fromGroup(g) }, el('span', {}, g.name), el('span', { class: 't' }, `${g.count} members`)))); };
+    s.addEventListener('input', draw);
+    pane.replaceChildren(wback(), wtitle('Add from a group\'s members: pick the group'), s, list); draw(); s.focus();
     return;
   }
-  allChats = r.chats;
-  const search = el('input', { type: 'text', placeholder: 'Search your chats by name…', value: chatFilter });
-  const typed = el('input', { type: 'text', placeholder: 'Or type a chat name exactly, then Add' });
-  const list = el('div', { class: 'chatlist' });
-  const count = el('span', { class: 'muted' });
-  const only = el('input', { type: 'checkbox' }); only.checked = onlyWatched;
-  const msg = el('div', { class: 'status' });
-  const draw = () => {
-    const q = chatFilter.toLowerCase();
-    const rows = allChats.filter((c) => (!q || c.name.toLowerCase().includes(q)) && (!onlyWatched || watched.has(c.jid)));
-    list.replaceChildren(...rows.slice(0, 400).map((c) => {
-      const cb = el('input', { type: 'checkbox' }); cb.checked = watched.has(c.jid);
-      const row = el('label', { class: 'chatrow' }, cb, el('span', {}, c.name), el('span', { class: 'badge' }, c.type === 'group' ? 'Group' : 'Contact'),
-        el('span', { class: 't' }, c.lastAt ? 'last message ' + fmtTime(c.lastAt) : ''));
-      cb.addEventListener('change', () => { if (cb.checked) watched.set(c.jid, c); else watched.delete(c.jid); count.textContent = `${watched.size} chosen`; });
-      return row;
-    }));
-    if (!rows.length) list.append(el('p', { class: 'muted', style: 'padding:10px 12px' }, 'No chats match.'));
-    count.textContent = `${watched.size} chosen`;
-  };
-  search.addEventListener('input', () => { chatFilter = search.value; draw(); });
-  only.addEventListener('change', () => { onlyWatched = only.checked; draw(); });
-  const addTyped = () => {
-    const name = typed.value.trim().toLowerCase();
-    const hit = allChats.filter((c) => c.name.toLowerCase() === name);
-    if (!hit.length) { msg.className = 'status bad'; msg.textContent = `No chat is called "${typed.value.trim()}". Check the spelling, or search above.`; return; }
-    hit.forEach((c) => watched.set(c.jid, c)); typed.value = ''; msg.className = 'status good'; msg.textContent = `Added ${hit[0].name}. Click Save to keep it.`; draw();
-  };
-  typed.addEventListener('keydown', (e) => { if (e.key === 'Enter') addTyped(); });
-  const save = el('button', { onclick: async () => {
-    try { await api('PUT', '/api/watch', { chats: [...watched.values()].map((c) => ({ jid: c.jid, name: c.name })) }); msg.className = 'status good'; msg.textContent = `Saved. Watching ${watched.size} chat${watched.size === 1 ? '' : 's'}; every other chat is never read.`; await autoLoad(); } catch (e) { msg.className = 'status bad'; msg.textContent = e.message; }
-  } }, 'Save');
-  pane.replaceChildren(
-    el('p', { class: 'muted', style: 'margin-top:0' }, 'Tick the groups and contacts where meeting invites come from. Only these chats are read; Nimantran never reads any other chat. This list shows chat names only.'),
-    el('div', { class: 'row' }, el('div', {}, search), el('div', { style: 'display:flex;gap:6px' }, typed, el('button', { class: 'light', onclick: addTyped }, 'Add'))),
-    el('div', { class: 'row', style: 'margin-top:8px;align-items:center' }, el('label', { class: 'check', style: 'margin:0' }, only, ' Show chosen only'), count, el('div', { style: 'flex:0' }, save)),
-    list, msg);
-  draw();
+  pane.replaceChildren(wback(), el('p', { class: 'muted' }, `Reading the members of ${group.name}…`));
+  const r = await wpost('/api/watch/members', { group: group.jid });
+  if (!r.ok || !r.group) { pane.replaceChildren(wback(), wbad(r.message || 'Group not found.')); return; }
+  const g = r.group;
+  const watchGroup = el('input', { type: 'checkbox' }); watchGroup.checked = g.status === 'watched'; watchGroup.disabled = g.status === 'watched';
+  const t = tickList(g.members.sort((a, b) => a.name.localeCompare(b.name)), (m) => [el('span', {}, m.name), pill(m.status)], {
+    locked: (m) => m.status === 'watched',
+    action: async (ms) => {
+      const chats = [...(watchGroup.checked && !watchGroup.disabled ? [{ jid: g.jid, name: g.name, type: 'group' }] : []), ...ms.map((m) => ({ jid: m.jid, name: m.name, type: 'contact' }))];
+      if (chats.length) await wpost('/api/watch/add', { chats, via: `From members of ${g.name}` });
+      await renderWatch(); autoLoad();
+    },
+    actionLabel: (k) => `✚ Add ${plural(k, 'person', 'people')} to the watched list`,
+  });
+  watchGroup.addEventListener('change', () => { t.btn.disabled = false; });
+  pane.replaceChildren(wback(), wtitle(`${g.name}: ${plural(g.members.length, 'member', 'members')}`),
+    el('label', { class: 'check', style: 'margin:0 0 10px' }, watchGroup, g.status === 'watched' ? ' This group is watched (every message in it is read)' : ' Also watch this group (every message in it is read)'),
+    t.all, t.list, el('div', { style: 'margin-top:10px;display:flex;gap:8px' }, t.btn, wbtn('Cancel', renderWatch)));
+}
+
+// Search and add chats: any group or contact, by name
+async function byHand() {
+  const pane = $('atab-watch');
+  const r = await api('GET', '/api/wa/chats');
+  if (!r.ok) { pane.replaceChildren(wbad(r.message), wback()); return; }
+  const watched = new Set([...(wlist ? wlist.groups : []), ...(wlist ? wlist.people : [])].map((x) => x.jid));
+  const t = tickList(r.chats, (c) => [el('span', {}, c.name), el('span', { class: 'badge' }, c.type === 'group' ? 'Group' : 'Contact'), watched.has(c.jid) ? pill('watched') : '', el('span', { class: 't' }, c.lastAt ? 'last message ' + fmtTime(c.lastAt) : '')], {
+    locked: (c) => watched.has(c.jid),
+    action: async (cs) => { await wpost('/api/watch/add', { chats: cs.map((c) => ({ jid: c.jid, name: c.name, type: c.type })), via: 'Added by hand' }); await renderWatch(); autoLoad(); },
+    actionLabel: (n) => `✚ Add ${plural(n, 'ticked chat', 'ticked chats')} to the watched list`,
+  });
+  const s = el('input', { type: 'text', placeholder: 'Search your chats by name…' });
+  const kind = el('select', {}, el('option', { value: '' }, 'Groups and contacts'), el('option', { value: 'Group' }, 'Groups only'), el('option', { value: 'Contact' }, 'Contacts only'));
+  const filter = () => { const q = s.value.toLowerCase(); t.list.querySelectorAll('.chatrow').forEach((row) => { const txt = row.textContent.toLowerCase(); row.style.display = (!q || txt.includes(q)) && (!kind.value || row.textContent.includes(kind.value)) ? '' : 'none'; }); };
+  s.addEventListener('input', filter); kind.addEventListener('change', filter);
+  pane.replaceChildren(wback(), wtitle('Search and add chats'), el('div', { style: 'display:flex;gap:8px;margin-bottom:8px' }, s, kind), t.list, el('div', { style: 'margin-top:10px' }, t.btn));
+  s.focus();
 }
 
 // ----- Schedule -----
@@ -964,7 +1140,7 @@ async function renderSchedule() {
     el('p', { class: 'muted', style: 'margin-top:16px' }, `Invites go to My IDs (${(st.myIds || []).join(', ') || 'none yet: add them in Email IDs & groups'}) from ${st.sendFrom || 'the account last used in "Send from" (send one invite yourself first)'}.`));
 }
 
-autoLoad().then(() => showAutoTab(autoSt && autoSt.watching ? 'waiting' : 'watch'));
+autoLoad().then(() => showAutoTab(autoSt && autoSt.hasRules ? 'waiting' : 'watch'));
 setInterval(() => { autoLoad(); if (autoTab === 'waiting' || autoTab === 'activity') showAutoTab(autoTab); }, 60000);
 
 // ---------- start ----------

@@ -7,7 +7,7 @@ const { APPLE_EPOCH } = require('../../src/whatsapp');
 
 const SCHEMA = `
 CREATE TABLE ZWACHATSESSION (Z_PK INTEGER PRIMARY KEY, ZCONTACTJID TEXT, ZPARTNERNAME TEXT, ZSESSIONTYPE INTEGER, ZLASTMESSAGEDATE REAL);
-CREATE TABLE ZWAGROUPMEMBER (Z_PK INTEGER PRIMARY KEY, ZCHATSESSION INTEGER, ZMEMBERJID TEXT, ZCONTACTNAME TEXT);
+CREATE TABLE ZWAGROUPMEMBER (Z_PK INTEGER PRIMARY KEY, ZCHATSESSION INTEGER, ZMEMBERJID TEXT, ZCONTACTNAME TEXT, ZFIRSTNAME TEXT, ZISACTIVE INTEGER);
 CREATE TABLE ZWAMEDIAITEM (Z_PK INTEGER PRIMARY KEY, ZMESSAGE INTEGER, ZMEDIALOCALPATH TEXT, ZTITLE TEXT);
 CREATE TABLE ZWAPROFILEPUSHNAME (Z_PK INTEGER PRIMARY KEY, ZJID TEXT, ZPUSHNAME TEXT);
 CREATE TABLE ZWAMESSAGE (Z_PK INTEGER PRIMARY KEY, ZCHATSESSION INTEGER, ZISFROMME INTEGER, ZTEXT TEXT, ZMESSAGEDATE REAL,
@@ -27,11 +27,16 @@ function createFakeWhatsApp(dir) {
   return {
     dir,
     chat(jid, name) { const id = ++pk; chats.set(jid, id); run(`INSERT INTO ZWACHATSESSION VALUES (${id}, ${q(jid)}, ${q(name)}, ${/@g\.us$/.test(jid) ? 1 : 0}, ${apple(Date.now())})`); return this; },
+    /** someone in a group (active = still a member) */
+    member(groupJid, jid, name, active = true) {
+      run(`INSERT INTO ZWAGROUPMEMBER (Z_PK, ZCHATSESSION, ZMEMBERJID, ZCONTACTNAME, ZISACTIVE) VALUES (${++pk}, ${chats.get(groupJid)}, ${q(jid)}, ${q(name)}, ${active ? 1 : 0})`);
+      return this;
+    },
     /** msg: { jid, text, at, member: { jid, name }, fromMe, doc: { file: source path, name } } */
     message({ jid, text = null, at, member, fromMe = false, doc }) {
       const s = chats.get(jid);
       let memberPk = 'NULL', mediaPk = 'NULL';
-      if (member) { memberPk = ++pk; run(`INSERT INTO ZWAGROUPMEMBER VALUES (${memberPk}, ${s}, ${q(member.jid)}, ${q(member.name)})`); }
+      if (member) { memberPk = ++pk; run(`INSERT INTO ZWAGROUPMEMBER (Z_PK, ZCHATSESSION, ZMEMBERJID, ZCONTACTNAME, ZISACTIVE) VALUES (${memberPk}, ${s}, ${q(member.jid)}, ${q(member.name)}, 1)`); }
       const id = ++pk;
       if (doc) {
         mediaPk = ++pk;

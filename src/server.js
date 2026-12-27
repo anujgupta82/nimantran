@@ -95,8 +95,23 @@ function createApp() {
   app.get('/api/wa/chats', wrap(async (req, res) => {
     try { ok(res, { ok: true, chats: await auto.whatsapp().listChats() }); } catch (e) { ok(res, { ok: false, code: e.code || 'error', message: e.message }); }
   }));
-  app.get('/api/watch', wrap((req, res) => ok(res, { chats: auto.watchList() })));
-  app.put('/api/watch', wrap((req, res) => ok(res, { chats: auto.saveWatch((req.body || {}).chats) })));
+  // ---------- who's watched (v2.1): the watched list (approved by you) + suggestions ----------
+  const W = auto.watch;
+  const waErr = (e) => ({ ok: false, code: e.code || 'error', message: e.message });
+  const waTry = (fn) => wrap(async (req, res) => { try { ok(res, { ok: true, ...(await fn(req)) }); } catch (e) { ok(res, waErr(e)); } });
+  app.get('/api/watch', wrap(async (req, res) => {
+    try { const list = await W.resolve(auto.whatsapp()); W.remember(list); ok(res, { ok: true, ...list, read: undefined }); }
+    catch (e) { ok(res, { ...waErr(e), rules: W.rules() }); }
+  }));
+  app.put('/api/watch', wrap((req, res) => ok(res, { rules: W.setManual((req.body || {}).chats) })));
+  app.get('/api/wa/groups', waTry(async () => ({ groups: (await auto.whatsapp().network({ withAllGroups: true })).allGroups })));
+  app.post('/api/watch/preview', waTry((req) => W.preview(auto.whatsapp(), req.body || {})));
+  app.post('/api/watch/members', waTry(async (req) => ({ group: await W.members(auto.whatsapp(), (req.body || {}).group) })));
+  app.post('/api/watch/add', wrap((req, res) => ok(res, { rules: W.add((req.body || {}).chats, (req.body || {}).via) })));
+  app.post('/api/watch/remove', wrap((req, res) => ok(res, { rules: W.remove((req.body || {}).jids) })));
+  app.post('/api/watch/source', wrap((req, res) => ok(res, { rules: W.addSource(req.body || {}) })));
+  app.post('/api/watch/source/remove', wrap((req, res) => ok(res, { rules: W.removeSource((req.body || {}).jid) })));
+  app.post('/api/watch/link', wrap((req, res) => ok(res, { rules: W.link((req.body || {}).memberJid, (req.body || {}).chatJid) })));
   app.get('/api/pending', wrap((req, res) => ok(res, { items: auto.pendingList().slice().reverse() })));
   app.post('/api/pending/:id', wrap(async (req, res) => ok(res, await auto.decide(req.params.id, req.body || {}))));
   app.get('/api/activity', wrap((req, res) => ok(res, { items: auto.activity().slice().reverse() })));

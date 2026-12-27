@@ -10,7 +10,7 @@
  *   - "sure" = clear title + a written date (or today / tomorrow) + a time; a bare weekday, anything missing,
  *     a mid-sentence change or a possible cancellation is "unsure"
  *   - past dates are sent anyway; Activity is kept for 30 days
- * Files in data/: watch.json, auto.json, pending.json, activity.json
+ * Files in data/: watch.json (+ watch-cache.json), auto.json, pending.json, activity.json
  */
 const fs = require('fs');
 const path = require('path');
@@ -49,20 +49,9 @@ function state() {
 function saveState(s) { writeJson('auto.json', s); }
 const inTrial = (s, now = new Date()) => Boolean(s.trialStart && now.getTime() < Date.parse(s.trialStart) + s.trialDays * 864e5);
 
-// ---------- watch list ----------
-const watchList = () => readJson('watch.json', []);
-function saveWatch(chats) {
-  const before = new Map(watchList().map((w) => [w.jid, w]));
-  const now = new Date().toISOString();
-  const list = [];
-  for (const c of chats || []) {
-    if (!c || !c.jid || list.some((x) => x.jid === c.jid)) continue;
-    const old = before.get(c.jid);
-    list.push({ jid: String(c.jid), name: String(c.name || (old && old.name) || c.jid), type: /@g\.us$/.test(c.jid) ? 'group' : 'contact', addedAt: old ? old.addedAt : now });
-  }
-  writeJson('watch.json', list);
-  return list;
-}
+// ---------- watch list: watch.js (only chats you approved are read; suggestions help you choose) ----------
+const watch = require('./watch');
+const saveWatch = (chats) => watch.setManual(chats);   // v2.0 API: chats added by hand
 
 // ---------- needs your OK ----------
 const pendingList = () => readJson('pending.json', []);
@@ -104,7 +93,7 @@ function nextRun(now, schedule) {
 }
 function isDue(now = new Date()) {
   const s = state();
-  if (!s.enabled || !watchList().length) return false;
+  if (!s.enabled || watch.isEmpty()) return false;
   const due = latestDue(now, s.schedule);
   return Boolean(due && (!s.lastRun || Date.parse(s.lastRun) < due.getTime()));
 }
@@ -246,15 +235,19 @@ async function run({ now = new Date(), why = 'scheduled' } = {}) {
   if (running) return running;
   running = (async () => {
     const s = state();
-    const watch = watchList();
     const ctx = { state: s, done: 0, waiting: 0, skipped: 0, ignored: 0 };
     try {
-      if (!watch.length) throw new Error('No chats are being watched. Choose them in "Watched chats".');
+      if (watch.isEmpty()) throw new Error('No chats are being watched. Choose them in "Who\'s watched".');
+      // only the watched list (chats you approved) is read; suggestions are only noted
+      const list = await watch.resolve(whatsapp());
+      const changes = watch.remember(list);
+      if (changes.newSuggestions.length) note('suggested', { title: `${changes.newSuggestions.length} new suggestion${changes.newSuggestions.length === 1 ? '' : 's'} to watch`, detail: changes.newSuggestions.slice(0, 8).map((x) => x.name).join(' · ') + (changes.newSuggestions.length > 8 ? ' …' : '') + '. Not watched until you add them in Who\'s watched → Suggested.' });
+      const chats = list.read.map((c) => ({ ...c, addedAt: changes.firstSeen[c.jid] }));
       const startOf = (w) => s.seen[w.jid] || [s.startedAt, w.addedAt].filter(Boolean).sort().pop() || now.toISOString();
-      const since = new Date(watch.map(startOf).sort()[0]);
-      const all = await whatsapp().messages(watch.map((w) => w.jid), since);
+      const since = new Date(chats.map(startOf).sort()[0] || now.toISOString());
+      const all = chats.length ? await whatsapp().messages(chats.map((w) => w.jid), since) : [];
       const cutoff = now.getTime() - SETTLE_MIN * 60000;
-      for (const w of watch) {
+      for (const w of chats) {
         let msgs = all.filter((x) => x.jid === w.jid && Date.parse(x.at) > Date.parse(startOf(w)));
         // hold back anything newer than 5 minutes, and the rest of its burst with it
         const young = msgs.filter((x) => Date.parse(x.at) > cutoff);
@@ -302,7 +295,8 @@ function status(now = new Date()) {
   const trialEnds = s.trialStart ? new Date(Date.parse(s.trialStart) + s.trialDays * 864e5).toISOString() : null;
   return { enabled: s.enabled, trial: inTrial(s, now), trialEnds, lastRun: s.lastRun, lastResult: s.lastResult, lastError: s.lastError,
     nextRun: s.enabled ? (nextRun(now, s.schedule) ? nextRun(now, s.schedule).toISOString() : null) : null, schedule: s.schedule,
-    watching: watchList().length, waiting: pendingList().length, sendFrom: store.get().settings.sendFrom, myIds: myIds() };
+    watching: (watch.cached() && watch.cached().counts) ? watch.cached().counts.groups + watch.cached().counts.people : (watch.isEmpty() ? 0 : null),
+    watchCounts: watch.cached() ? watch.cached().counts : null, hasRules: !watch.isEmpty(), waiting: pendingList().length, sendFrom: store.get().settings.sendFrom, myIds: myIds() };
 }
 
 // ---------- the user's decision on a waiting invite ----------
@@ -342,4 +336,4 @@ function startScheduler() {
 }
 
 module.exports = { run, status, configure, decide, classify, isDue, latestDue, nextRun, cleanSchedule, startScheduler, setWhatsApp, whatsapp,
-  watchList, saveWatch, pendingList, activity, DEFAULT_SCHEDULE, SETTLE_MIN };
+  saveWatch, watch, pendingList, activity, DEFAULT_SCHEDULE, SETTLE_MIN };

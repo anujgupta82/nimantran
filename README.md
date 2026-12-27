@@ -8,6 +8,8 @@ Meeting invites often come as WhatsApp messages or forwarded PDFs, not as calend
 
 **New in version 2.0: automatic mode.** Choose the WhatsApp groups and contacts where invites come from, and Nimantran checks them a few times a day on its own. When an invite is clear, it sends the calendar invite for you. When it isn't sure, it waits for your OK.
 
+**New in version 2.1: Who's watched.** You build the watched list, and only that list is read. To help, Nimantran can suggest chats: pick a key person (your senior, say) and it shows the groups you share with them and everyone in those groups. You tick what to watch.
+
 *Nimantran (निमंत्रण) means "invitation".*
 
 ![Nimantran in 12 seconds: paste the message, check the details, click Send invite, and the meeting is in your calendar](docs/demo.gif)
@@ -18,7 +20,11 @@ Meeting invites often come as WhatsApp messages or forwarded PDFs, not as calend
 
 - **Automatic mode (new in 2.0):** checks the WhatsApp chats you choose on a schedule you set, finds the invites among the ordinary messages, and sends, updates or cancels calendar invites on its own.
 - **Your OK when it isn't sure:** a weekday without a date, a missing time, a possible cancellation… these wait in **Needs your OK**, with the original message, who sent it and when. Nothing there is sent without your click.
-- **Only the chats you choose:** pick them from a searchable list (or type the name). Every other chat is never read.
+- **Only the chats you choose:** every other chat's messages are never read.
+- **Who's watched (new in 2.1):** only chats you approve are watched. Nothing joins the list on its own, and you can remove any chat at any time.
+- **Suggestions:** pick a key person and see the groups you share with them and everyone in those groups, marked ✓ watched, ✚ not watched yet or ⚠ no chat with you yet. Tick what to watch. The rest stay under **Suggested**, and new groups and members of that person show up there too.
+- **Other ways to add:** search any chat by name, or pick people from a group's member list.
+- **See exactly what is watched:** counts at the top, and searchable lists of watched groups, watched people (with how each was added), suggestions, people with no chat yet, and who suggestions come from.
 - **Activity:** a list of everything it did on its own, kept for 30 days.
 - **Paste and go:** paste a meeting message, and the title, date, time, venue, online link, participants and description fill in on their own.
 - **Reads the usual formats:** WhatsApp messages, copies of Google Calendar and Teams invites, one-line invites like `Review, Thursday 12 PM, CEO Office`, and numbered lists of several meetings.
@@ -177,10 +183,17 @@ Everything works. Delete the test meeting from your calendar.
 
 1. **Install WhatsApp on your Mac** (App Store, or whatsapp.com), open it and link it to your phone by scanning the QR code. Let it load your chats. Keep it signed in.
 2. In WhatsApp on the Mac, open **Settings → Storage and data** (or **Chats**) and turn on **auto-download for Documents**, so invitation PDFs land on your Mac.
-3. In Nimantran, open the **Watched chats** tab. The first time, macOS may ask whether **Nimantran may access data from other apps**: click **Allow**. If it shows a message about **Full Disk Access** instead, open **System Settings → Privacy & Security → Full Disk Access**, switch on **Nimantran** (click **+** and pick it from your Applications folder if it isn't listed), then click **Try again**.
-4. **Tick the groups and contacts** where meeting invites come from. Use the search box, or type a chat's exact name and click **Add**. Click **Save**. Only these chats are ever read.
+3. In Nimantran, open the **Who's watched** tab. The first time, macOS may ask whether **Nimantran may access data from other apps**: click **Allow**. If it shows a message about **Full Disk Access** instead, open **System Settings → Privacy & Security → Full Disk Access**, switch on **Nimantran** (click **+** and pick it from your Applications folder if it isn't listed), then click **Try again**.
+4. Build your watched list. The quickest way is **Suggest from a person**:
+   1. **Pick the person**, for example your senior (search by name).
+   2. **Groups you share with them:** tick the groups to watch. Every message in a watched group is read.
+   3. **Everyone in those groups:** tick the people whose direct chats you want read. Click **Add … to the watched list**.
 
-   ![Choosing which chats to watch](docs/screenshots/14-watched-chats.png)
+   Whatever you leave unticked stays under **Suggested**, where you can add it later or just leave it. Repeat for other key people. You can also **Search and add chats** by name, or **Add from a group's members**.
+
+   ![Suggest from a person: their groups](docs/screenshots/14-suggest-groups.png)
+
+   ![Suggest from a person: everyone in those groups](docs/screenshots/18-suggest-people.png)
 
 5. **Switch on Automatic mode** at the top.
 
@@ -216,6 +229,24 @@ The same invite forwarded twice, or a meeting already in your calendar, is not s
 **Activity** lists everything it sent, updated, cancelled or skipped on its own, kept for 30 days.
 
 ![Activity](docs/screenshots/16-activity.png)
+
+**Who's watched** shows what is read: the number of groups and people at the top, then searchable lists.
+
+| List | What it shows |
+|---|---|
+| **Watched groups** | Every message in these is read, whoever sends it. **Members…** lets you add people from a group. Tick and **Remove** to stop watching |
+| **Watched people** | Your direct chats with these people are read. Shows the watched groups they're in and how you added them. Tick and **Remove** to stop watching |
+| **Suggested** | Groups and people suggested from the people in **Suggesting from**, with the reason. Tick and **Add**, or leave them. Anyone you removed may show up here again. Suggestions are never read |
+| **No chat yet** | Watched people with no chat with you under the ID WhatsApp uses for them. If they message you, it is read. If you have an **older chat** with one of them (stored by phone number), pick it and click **Link** so that chat is read too |
+| **Suggesting from** | The people suggestions come from. **See suggestions** opens their groups and people again; **Stop suggesting** removes them from this list (it doesn't change the watched list) |
+
+When new groups or members turn up among the suggestions, **Activity** says so ("2 new suggestions to watch"). They are not watched until you add them.
+
+If a person's chat with you is an **older one stored by phone number**, WhatsApp can't say which groups they're in. Nimantran then shows your groups and you tick theirs.
+
+![Who's watched](docs/screenshots/19-whos-watched.png)
+
+![Suggested](docs/screenshots/20-suggested.png)
 
 **Schedule** sets the check times (India time). Set out of the box: Monday to Friday 08:00, every hour 10:00–16:00, then 18:00, 20:00 and 22:00; Saturday and Sunday 10:00, 14:00, 18:00 and 22:00. If the Mac is asleep at a check time, it checks once as soon as it wakes. **Check now** checks straight away.
 
@@ -373,10 +404,11 @@ A message that starts with **Updated:**, **Rescheduled:** or **Postponed:** is r
 
 | Problem | What to do |
 |---|---|
-| **Watched chats** says WhatsApp's Mac app was not found | Install WhatsApp from the App Store or whatsapp.com, open it, link it to your phone and let it load your chats. Click **Try again**. |
-| **Watched chats** says macOS did not let Nimantran read WhatsApp's chat file | **System Settings → Privacy & Security → Full Disk Access** → switch on **Nimantran** (add it with **+** from your Applications folder). Click **Try again**. |
-| **Watched chats** says the chat file is laid out differently | WhatsApp has changed something. Automatic mode can't run until Nimantran is updated; use **Paste an invite yourself** meanwhile. |
-| Automatic mode found nothing, though an invite came | Is the Mac awake and **WhatsApp on the Mac** up to date with your phone (open it and check the message is there)? Is that chat ticked in **Watched chats**? Was the message under 5 minutes old? Click **Check now**. |
+| **Who's watched** says WhatsApp's Mac app was not found | Install WhatsApp from the App Store or whatsapp.com, open it, link it to your phone and let it load your chats. Click **Try again**. |
+| **Who's watched** says macOS did not let Nimantran read WhatsApp's chat file | **System Settings → Privacy & Security → Full Disk Access** → switch on **Nimantran** (add it with **+** from your Applications folder). Click **Try again**. |
+| **Who's watched** says the chat file is laid out differently | WhatsApp has changed something. Automatic mode can't run until Nimantran is updated; use **Paste an invite yourself** meanwhile. |
+| Automatic mode found nothing, though an invite came | Is the Mac awake and **WhatsApp on the Mac** up to date with your phone (open it and check the message is there)? Is that chat in **Who's watched** (search **Watched groups** or **Watched people**)? If the sender shows under **No chat yet**, link their older chat. Is the message from a group that is only under **Suggested**? Add it. Was the message under 5 minutes old? Click **Check now**. |
+| Someone you expected isn't watched | Search **Watched people** and **Suggested**. Or use **Suggest from a person** on someone in the same group and tick them |
 | A PDF invite waits with "not downloaded" | Open that chat in WhatsApp on the Mac and click the PDF once to download it. Turn on auto-download for Documents (Setup Step 8). |
 | The page doesn't open | Click the Nimantran icon in the Dock and wait 10 seconds. Still nothing? Run Setup Step 4 again. |
 | "Send from" says **No accounts found** | Open the Mail app once and check your account is there (Setup Step 1). Then click **↻ Refresh**. |
@@ -427,9 +459,10 @@ This removes the app, the auto-start and all saved data.
   - `book.json`: your email IDs, groups and settings
   - `sent-log.txt`: a list of the invites you sent, updated and cancelled, used for the "already sent", "is this an update?" and **Sent invites** features (you can open it in TextEdit)
   - `sent-details.json`: the details of each invite as last sent, so an update can keep what the new message leaves out
-  - `watch.json`: the chats you chose to watch (names and WhatsApp IDs only)
+  - `watch.json`: your watched list, the people suggestions come from, and links you made (names and WhatsApp IDs only)
+  - `watch-cache.json`: when each chat was added and the last suggestions, to notice new ones (IDs and counts only)
   - `auto.json`, `pending.json`, `activity.json`: automatic mode's settings, what waits for your OK, and the last 30 days of Activity
-- **WhatsApp (automatic mode):** Nimantran reads WhatsApp's own chat file on your Mac, **read-only**, from a temporary copy that is **deleted straight after each check**. It only asks that file for messages from your **watched chats**. Messages that aren't invites are not stored. Nothing is ever written to WhatsApp, and nothing is sent to WhatsApp's servers.
+- **WhatsApp (automatic mode):** Nimantran reads WhatsApp's own chat file on your Mac, **read-only**, from a temporary copy that is **deleted straight after each check**. It only asks that file for messages from your **watched chats**. To show names and suggestions, it also reads **chat names, group names and member lists** (names and IDs only, never messages). Messages that aren't invites are not stored. Nothing is ever written to WhatsApp, and nothing is sent to WhatsApp's servers.
 - **No AI or online service:** messages are read on your Mac with fixed rules.
 - **Only Mail sends:** the only thing that leaves your Mac is the invite email, sent by Mail from your own account.
 - **Only your Mac can open the page:** it answers this Mac only, not other computers on the network.
@@ -476,7 +509,7 @@ The file is made from the tests, so it always matches the code. To make it again
 
 ```
 npm install
-npm test                         # 71 checks: reading messages, PDFs, the page's API, sending (stand-in for Mail), automatic mode (made-up WhatsApp file)
+npm test                         # 73 checks: reading messages, PDFs, the page's API, sending (stand-in for Mail), automatic mode and who's watched (made-up WhatsApp file)
 npm run test-cases               # writes docs/test-cases.txt: each test message and what Nimantran read from it
 INVITE_NO_MAIL=1 npm start       # run without Mail, e.g. on Linux; open http://localhost:3210
 ```
@@ -492,7 +525,8 @@ INVITE_NO_MAIL=1 npm start       # run without Mail, e.g. on Linux; open http://
 | `src/merge.js` | Updates: keeps from the earlier invite what the new message leaves out |
 | `src/actions.js` | Send, update and cancel: shared by the Send button and automatic mode |
 | `src/meeting.js` | Turns a reading into the meeting fields shown and sent |
-| `src/whatsapp.js` | Reads WhatsApp's Mac chat file (read-only copy): chat names, new messages from watched chats, downloaded documents |
+| `src/whatsapp.js` | Reads WhatsApp's Mac chat file (read-only copy): chat names, group members, new messages from watched chats, downloaded documents |
+| `src/watch.js` | Who's watched: the watched list you approve; suggestions (shared groups and their members); links; new suggestions |
 | `src/auto.js` | Automatic mode: schedule, sure / unsure / ignore rules, trial, Needs your OK, Activity |
 | `test/helpers/fake-whatsapp.js` | Builds a made-up WhatsApp chat file for the tests |
 | `src/store.js` | Email IDs, groups, settings (`data/book.json`) |

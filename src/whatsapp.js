@@ -102,6 +102,59 @@ function createWhatsApp({ dir = process.env.NIMANTRAN_WA_DIR || DEFAULT_DIR, sna
   }); }
 
   /**
+   * Who is in which group (current members only), in one read:
+   *   people: IDs whose groups to find; groups: group IDs whose members to list (besides those found)
+   * Returns { chats: [{ jid, name, type }], groupsOf: { personJid: [groupJid] },
+   *           groups: { groupJid: { jid, name, members: [{ jid, name }] } }, allGroups?: [{ jid, name, count }] }
+   * Group members are stored by WhatsApp's private ID (…@lid) or by number; a member "has a chat with you"
+   * when one of your chats uses the same ID.
+   */
+  async function network({ people = [], groups = [], withAllGroups = false } = {}) {
+    return withSnapshot(async (file) => {
+      const L = await layout(file);
+      if (!L.member.has('ZMEMBERJID') || !L.member.has('ZCHATSESSION')) throw new WhatsAppError('unknown-layout', HELP['unknown-layout'] + ' (group members)');
+      const active = L.member.has('ZISACTIVE') ? ' AND (g.ZISACTIVE = 1 OR g.ZISACTIVE IS NULL)' : '';
+      const nameCols = ['g.ZCONTACTNAME', L.member.has('ZFIRSTNAME') ? 'g.ZFIRSTNAME' : null].filter(Boolean);
+      const pushJoin = L.push.has('ZJID') && L.push.has('ZPUSHNAME') ? 'LEFT JOIN ZWAPROFILEPUSHNAME pn ON pn.ZJID = g.ZMEMBERJID' : '';
+      const nameExpr = `COALESCE(${[...nameCols, pushJoin ? 'pn.ZPUSHNAME' : null].filter(Boolean).join(', ')})`;
+      // "current members only" — unless that column turns out to mean something else and hides everyone
+      const run = async (sql) => {
+        let rows = await query(file, sql.replace('/*ACTIVE*/', active));
+        if (!rows.length && active) rows = await query(file, sql.replace('/*ACTIVE*/', ''));
+        return rows;
+      };
+      const chats = (await query(file, `SELECT ZCONTACTJID AS jid, ZPARTNERNAME AS name FROM ZWACHATSESSION
+        WHERE ZCONTACTJID IS NOT NULL AND ZCONTACTJID NOT LIKE '%@status' AND ZCONTACTJID NOT LIKE '%@broadcast'`))
+        .map((r) => ({ jid: r.jid, name: r.name || r.jid.split('@')[0], type: kindOf(r.jid) }));
+      const groupsOf = {};
+      if (people.length) {
+        const rows = await run(`SELECT g.ZMEMBERJID AS member, s.ZCONTACTJID AS grp FROM ZWAGROUPMEMBER g
+          JOIN ZWACHATSESSION s ON s.Z_PK = g.ZCHATSESSION WHERE g.ZMEMBERJID IN (${people.map(q).join(', ')}) /*ACTIVE*/`);
+        for (const r of rows) (groupsOf[r.member] = groupsOf[r.member] || []).includes(r.grp) || groupsOf[r.member].push(r.grp);
+      }
+      const want = [...new Set([...groups, ...Object.values(groupsOf).flat()])];
+      const out = {};
+      const chatName = new Map(chats.map((c) => [c.jid, c.name]));
+      for (const g of want) out[g] = { jid: g, name: chatName.get(g) || g, members: [] };
+      if (want.length) {
+        const rows = await run(`SELECT s.ZCONTACTJID AS grp, g.ZMEMBERJID AS member, ${nameExpr} AS name FROM ZWAGROUPMEMBER g
+          JOIN ZWACHATSESSION s ON s.Z_PK = g.ZCHATSESSION ${pushJoin} WHERE s.ZCONTACTJID IN (${want.map(q).join(', ')}) /*ACTIVE*/`);
+        for (const r of rows) {
+          if (!r.member || out[r.grp].members.some((m) => m.jid === r.member)) continue;
+          out[r.grp].members.push({ jid: r.member, name: r.name || chatName.get(r.member) || (/@s\.whatsapp\.net$/.test(r.member) ? '+' + r.member.split('@')[0] : 'Unnamed member') });
+        }
+      }
+      const result = { chats, groupsOf, groups: out };
+      if (withAllGroups) {
+        const rows = await run(`SELECT s.ZCONTACTJID AS jid, s.ZPARTNERNAME AS name, count(g.Z_PK) AS count FROM ZWACHATSESSION s
+          LEFT JOIN ZWAGROUPMEMBER g ON g.ZCHATSESSION = s.Z_PK /*ACTIVE*/ WHERE s.ZCONTACTJID LIKE '%@g.us' GROUP BY s.Z_PK ORDER BY s.ZPARTNERNAME`);
+        result.allGroups = rows.map((r) => ({ jid: r.jid, name: r.name || r.jid, count: r.count }));
+      }
+      return result;
+    });
+  }
+
+  /**
    * Messages from the given chats only, newer than `since` (a Date), oldest first:
    * { key, jid, chat, type, sender, fromMe, at, text, doc: { name, path, downloaded } | null }
    */
@@ -151,7 +204,7 @@ function createWhatsApp({ dir = process.env.NIMANTRAN_WA_DIR || DEFAULT_DIR, sna
     try { const chats = await listChats(); return { ok: true, chats: chats.length }; } catch (e) { return { ok: false, code: e.code || 'error', message: e.message }; }
   }
 
-  return { listChats, messages, check, dbFile };
+  return { listChats, messages, network, check, dbFile };
 }
 
 module.exports = { createWhatsApp, WhatsAppError, APPLE_EPOCH };
