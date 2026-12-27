@@ -8,6 +8,8 @@ Meeting invites often come as WhatsApp messages or forwarded PDFs, not as calend
 
 **New in version 2.0: automatic mode.** Choose the WhatsApp groups and contacts where invites come from, and Nimantran checks them a few times a day on its own. When an invite is clear, it sends the calendar invite for you. When it isn't sure, it waits for your OK.
 
+**New in version 2.2: replies.** When someone replies to an invite in WhatsApp ("Moved to 5 pm", "We will have this meeting later", "This stands cancelled"), Nimantran finds the meeting that reply is about and offers to update it, mark it postponed, or cancel it. It waits for your OK.
+
 **New in version 2.1: Who's watched.** You build the watched list, and only that list is read. To help, Nimantran can suggest chats: pick a key person (your senior, say) and it shows the groups you share with them and everyone in those groups. You tick what to watch.
 
 *Nimantran (निमंत्रण) means "invitation".*
@@ -25,6 +27,8 @@ Meeting invites often come as WhatsApp messages or forwarded PDFs, not as calend
 - **Suggestions:** pick a key person and see the groups you share with them and everyone in those groups, marked ✓ watched, ✚ not watched yet or ⚠ no chat with you yet. Tick what to watch. The rest stay under **Suggested**, and new groups and members of that person show up there too.
 - **Other ways to add:** search any chat by name, or pick people from a group's member list.
 - **See exactly what is watched:** counts at the top, and searchable lists of watched groups, watched people (with how each was added), suggestions, people with no chat yet, and who suggestions come from.
+- **Replies to an invite (new in 2.2):** a WhatsApp reply to an invite is matched to that meeting. A new date or time → **Send the update**; "later" or "postponed" with no new time → **Mark as postponed**; "cancelled" → **Cancel the invite**. Each one waits for your OK.
+- **Postponed meetings stay visible:** the meeting keeps its old slot, titled **"POSTPONED: …"**, shown as free time and with no reminder. When a new time comes, the same invite moves and its title and reminder come back.
 - **Activity:** a list of everything it did on its own, kept for 30 days.
 - **Paste and go:** paste a meeting message, and the title, date, time, venue, online link, participants and description fill in on their own.
 - **Reads the usual formats:** WhatsApp messages, copies of Google Calendar and Teams invites, one-line invites like `Review, Thursday 12 PM, CEO Office`, and numbered lists of several meetings.
@@ -218,7 +222,9 @@ At the times in **Schedule**, Nimantran reads the new messages in your watched c
 |---|---|
 | A **clear invite**: a title, a written date (or "today" / "tomorrow") and a time | **Sent on its own** to My IDs. A change of time **updates** the meeting already sent; a clear "Cancelled" **cancels** it |
 | An invite with **something unclear**: a weekday without a date ("Thursday"), no date, no time, a change mentioned mid-sentence, a possible cancellation | Waits in **Needs your OK** |
-| **Not an invite**: chat, "Ok noted", questions, deadlines ("submit by 5 pm"), reminders ("starts in 10 mins") | Ignored. Not stored anywhere |
+| A **reply to an invite** (WhatsApp's Reply, quoting the invite) that gives a new date or time, says postponed or "later", or says cancelled | Waits in **Needs your OK**, matched to that meeting (see below) |
+| A message (not a reply) that clearly says a meeting is **postponed** | Waits in **Needs your OK**, with the meeting to pick |
+| **Not an invite**: chat, "Ok noted", questions, deadlines ("submit by 5 pm"), reminders ("starts in 10 mins"), replies like "Will attend" | Ignored. Not stored anywhere |
 
 The same invite forwarded twice, or a meeting already in your calendar, is not sent again.
 
@@ -226,7 +232,19 @@ The same invite forwarded twice, or a meeting already in your calendar, is not s
 
 ![Needs your OK](docs/screenshots/15-needs-your-ok.png)
 
-**Activity** lists everything it sent, updated, cancelled or skipped on its own, kept for 30 days.
+**Replies to an invite.** WhatsApp records which message a reply quotes, so Nimantran knows which meeting it is about: the invite it sent from that message, or one still waiting. (For invites you pasted yourself, it matches the quoted message by title and says so: check it is the right meeting.) The card shows the quoted message, the reply, and **Meeting this is about** (change it if needed). Then:
+
+| The reply says | Buttons |
+|---|---|
+| A new date or time ("Moved to 5 pm", "Postponed to 30 December 4 pm", "Shifted to tomorrow 11 am") | The new date and times are filled in (the meeting keeps its length). **Send the update** moves the same invite. Or **Mark as postponed instead** |
+| Postponed, no new time ("We will have this meeting later", "Postponed, new date will be intimated") | **Mark as postponed**, or **Cancel the invite** |
+| Cancelled ("This stands cancelled", "Meeting will not be held") | **Cancel the invite**, or **Mark as postponed instead** |
+
+**Keep it as it is** changes nothing. Updates go to the same email IDs as the invite. **Mark as postponed** keeps the meeting at its old time, titled **"POSTPONED: …"**, shown as free time and with no reminder, so you remember to chase the new date. A cancelled meeting is removed from calendars and stays in **Sent invites** as a record. If a reply comes to an invite that is itself still waiting, it shows on that invite's card under **Replies since**.
+
+![A reply to an invite](docs/screenshots/21-replies.png)
+
+**Activity** lists everything it sent, updated, postponed, cancelled or skipped, kept for 30 days.
 
 ![Activity](docs/screenshots/16-activity.png)
 
@@ -459,10 +477,11 @@ This removes the app, the auto-start and all saved data.
   - `book.json`: your email IDs, groups and settings
   - `sent-log.txt`: a list of the invites you sent, updated and cancelled, used for the "already sent", "is this an update?" and **Sent invites** features (you can open it in TextEdit)
   - `sent-details.json`: the details of each invite as last sent, so an update can keep what the new message leaves out
+  - `sources.json`: which WhatsApp message each invite came from (message IDs and invite IDs only), so a reply to it can be matched
   - `watch.json`: your watched list, the people suggestions come from, and links you made (names and WhatsApp IDs only)
   - `watch-cache.json`: when each chat was added and the last suggestions, to notice new ones (IDs and counts only)
   - `auto.json`, `pending.json`, `activity.json`: automatic mode's settings, what waits for your OK, and the last 30 days of Activity
-- **WhatsApp (automatic mode):** Nimantran reads WhatsApp's own chat file on your Mac, **read-only**, from a temporary copy that is **deleted straight after each check**. It only asks that file for messages from your **watched chats**. To show names and suggestions, it also reads **chat names, group names and member lists** (names and IDs only, never messages). Messages that aren't invites are not stored. Nothing is ever written to WhatsApp, and nothing is sent to WhatsApp's servers.
+- **WhatsApp (automatic mode):** Nimantran reads WhatsApp's own chat file on your Mac, **read-only**, from a temporary copy that is **deleted straight after each check**. It only asks that file for messages from your **watched chats**. For a reply, it looks up the quoted message in the **same chat** only. To show names and suggestions, it also reads **chat names, group names and member lists** (names and IDs only, never messages). Messages that aren't invites are not stored. Nothing is ever written to WhatsApp, and nothing is sent to WhatsApp's servers.
 - **No AI or online service:** messages are read on your Mac with fixed rules.
 - **Only Mail sends:** the only thing that leaves your Mac is the invite email, sent by Mail from your own account.
 - **Only your Mac can open the page:** it answers this Mac only, not other computers on the network.
@@ -509,7 +528,7 @@ The file is made from the tests, so it always matches the code. To make it again
 
 ```
 npm install
-npm test                         # 73 checks: reading messages, PDFs, the page's API, sending (stand-in for Mail), automatic mode and who's watched (made-up WhatsApp file)
+npm test                         # 75 checks: reading messages, PDFs, the page's API, sending (stand-in for Mail), automatic mode, who's watched and replies (made-up WhatsApp file)
 npm run test-cases               # writes docs/test-cases.txt: each test message and what Nimantran read from it
 INVITE_NO_MAIL=1 npm start       # run without Mail, e.g. on Linux; open http://localhost:3210
 ```
@@ -526,6 +545,7 @@ INVITE_NO_MAIL=1 npm start       # run without Mail, e.g. on Linux; open http://
 | `src/actions.js` | Send, update and cancel: shared by the Send button and automatic mode |
 | `src/meeting.js` | Turns a reading into the meeting fields shown and sent |
 | `src/whatsapp.js` | Reads WhatsApp's Mac chat file (read-only copy): chat names, group members, new messages from watched chats, downloaded documents |
+| `src/auto.js` (replies) | `replyIntent` (new time / postponed / cancelled), `findTarget` (which invite a reply is about) |
 | `src/watch.js` | Who's watched: the watched list you approve; suggestions (shared groups and their members); links; new suggestions |
 | `src/auto.js` | Automatic mode: schedule, sure / unsure / ignore rules, trial, Needs your OK, Activity |
 | `test/helpers/fake-whatsapp.js` | Builds a made-up WhatsApp chat file for the tests |

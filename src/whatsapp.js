@@ -156,7 +156,10 @@ function createWhatsApp({ dir = process.env.NIMANTRAN_WA_DIR || DEFAULT_DIR, sna
 
   /**
    * Messages from the given chats only, newer than `since` (a Date), oldest first:
-   * { key, jid, chat, type, sender, fromMe, at, text, doc: { name, path, downloaded } | null }
+   * { key, jid, chat, type, sender, fromMe, at, text, doc: { name, path, downloaded } | null,
+   *   replyTo: { key, text, at, sender, docName } | null }
+   * replyTo: the earlier message (same chat only) this one replies to. WhatsApp keeps a reply's quote in the media
+   * table's ZMETADATA, which holds the quoted message's ID (ZSTANZAID).
    */
   async function messages(jids, since) {
     if (!jids.length) return [];
@@ -180,6 +183,28 @@ function createWhatsApp({ dir = process.env.NIMANTRAN_WA_DIR || DEFAULT_DIR, sna
       JOIN ZWACHATSESSION s ON s.Z_PK = m.ZCHATSESSION ${memberJoin} ${mediaJoin} ${pushJoin}
       WHERE s.ZCONTACTJID IN (${jids.map(q).join(', ')}) AND m.ZMESSAGEDATE > ${toApple(since)}
       ORDER BY m.ZMESSAGEDATE, m.Z_PK`);
+    // replies: find, in the same chat, the earlier message whose ID is inside the reply's quote data
+    const replies = new Map();
+    if (rows.length && mediaJoin && has(L.msg, 'ZSTANZAID') && has(L.media, 'ZMETADATA')) {
+      const qMember = memberJoin && has(L.member, 'ZCONTACTNAME') ? 'LEFT JOIN ZWAGROUPMEMBER qg ON qg.Z_PK = q.ZGROUPMEMBER' : '';
+      const qr = await query(file, `SELECT r.Z_PK AS pk, q.Z_PK AS qpk, s.ZCONTACTJID AS jid, q.ZTEXT AS text, q.ZMESSAGEDATE AS at,
+          ${has(L.msg, 'ZISFROMME') ? 'q.ZISFROMME' : '0'} AS fromMe, ${qMember ? 'qg.ZCONTACTNAME' : 'NULL'} AS memberName, s.ZPARTNERNAME AS chat,
+          ${has(L.media, 'ZMEDIALOCALPATH') ? 'qi.ZMEDIALOCALPATH' : 'NULL'} AS mediaPath
+        FROM ZWAMESSAGE r JOIN ZWAMEDIAITEM i ON i.Z_PK = r.ZMEDIAITEM
+        JOIN ZWAMESSAGE q ON q.ZCHATSESSION = r.ZCHATSESSION AND q.Z_PK <> r.Z_PK AND q.ZMESSAGEDATE <= r.ZMESSAGEDATE
+          AND q.ZSTANZAID IS NOT NULL AND length(q.ZSTANZAID) >= 8 AND instr(i.ZMETADATA, CAST(q.ZSTANZAID AS BLOB)) > 0
+        JOIN ZWACHATSESSION s ON s.Z_PK = q.ZCHATSESSION
+        LEFT JOIN ZWAMEDIAITEM qi ON qi.Z_PK = q.ZMEDIAITEM ${qMember}
+        WHERE r.Z_PK IN (${rows.map((r) => Number(r.pk)).join(', ')}) AND i.ZMETADATA IS NOT NULL
+        ORDER BY q.ZMESSAGEDATE`);
+      for (const x of qr) {
+        replies.set(Number(x.pk), {
+          key: `${x.jid}#${x.qpk}`, text: x.text || '', at: toDate(x.at).toISOString(),
+          sender: x.fromMe ? 'You' : kindOf(x.jid) === 'group' ? (x.memberName || 'Someone') : (x.chat || x.jid),
+          docName: x.mediaPath && /\.(pdf|docx?|txt)$/i.test(x.mediaPath) ? path.basename(x.mediaPath) : null,
+        });
+      }
+    }
     return rows.map((r) => {
       let doc = null;
       if (r.mediaPath && /\.(pdf|docx?|txt)$/i.test(r.mediaPath)) {
@@ -193,7 +218,7 @@ function createWhatsApp({ dir = process.env.NIMANTRAN_WA_DIR || DEFAULT_DIR, sna
       return {
         key: `${r.jid}#${r.pk}`, jid: r.jid, chat: r.chat || r.jid, type: kindOf(r.jid),
         sender: r.fromMe ? 'You' : kindOf(r.jid) === 'group' ? (r.memberName || r.pushName || phone || 'Someone') : (r.chat || r.jid),
-        fromMe: Boolean(r.fromMe), at: toDate(r.at).toISOString(), text, doc,
+        fromMe: Boolean(r.fromMe), at: toDate(r.at).toISOString(), text, doc, replyTo: replies.get(Number(r.pk)) || null,
       };
     });
     });

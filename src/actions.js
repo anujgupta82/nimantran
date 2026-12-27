@@ -24,7 +24,8 @@ function cleanTo(list) {
 }
 
 /**
- * Send (or update) an invite. body: { meeting, to, from, review, pasted, fileNames, confirmResend, updateChoice }
+ * Send (or update) an invite. body: { meeting, to, from, review, pasted, fileNames, confirmResend, updateChoice, updateOf }
+ * updateOf: the invite ID to update, whatever the title or time (replies, postponements)
  * Returns { sent: true, ... } or { sent: false, duplicate | possibleUpdate | notConfigured }; throws on bad details.
  */
 async function sendMeeting(body) {
@@ -51,11 +52,17 @@ async function sendMeeting(body) {
     let organiserName = String(meeting.organiserName || '').trim() || store.get().settings.organiserName || acc.fullName;
     let inv = buildInvite({ ...meeting, organiserName }, to, { organiserName, organiserEmail: from });
     // the same title sent earlier at another date or time? ask: update that meeting, or send as a new one
-    const earlier = sentlog.findEarlier({ title: inv.ev.title, start: inv.ev.start.toISOString(), end: inv.ev.end.toISOString() });
-    if (earlier && !['update', 'new'].includes(body.updateChoice)) {
-      return ({ sent: false, possibleUpdate: earlier });
+    let earlier;
+    if (body.updateOf) {
+      earlier = sentlog.active(body.updateOf);
+      if (!earlier) throw new Error('That invite is no longer on calendars (cancelled, or not sent from here).');
+    } else {
+      earlier = sentlog.findEarlier({ title: inv.ev.title, start: inv.ev.start.toISOString(), end: inv.ev.end.toISOString() });
+      if (earlier && !['update', 'new'].includes(body.updateChoice)) {
+        return ({ sent: false, possibleUpdate: earlier });
+      }
     }
-    const updating = Boolean(earlier && body.updateChoice === 'update');
+    const updating = Boolean(earlier && (body.updateOf || body.updateChoice === 'update'));
     let kept = [];
     if (updating) {
       // what the new message leaves out (venue, link, participants...) is kept from the earlier invite
@@ -99,13 +106,16 @@ async function sendMeeting(body) {
     store.saveSettings({ sendFrom: from, reviewInMail: review });
     store.recordUse(to);
     sentlog.record({ fp, when: inv.when, title: inv.ev.title, to, uid: inv.ev.uid, seq: inv.ev.sequence, start: startISO(), end: endISO() });
-    sentlog.saveDetails(inv.ev.uid, { ...meeting, organiserName: String(meeting.organiserName || '').trim() });
+    if (replaced) sentlog.remapSources(replaced.uid, inv.ev.uid);
+    sentlog.saveDetails(inv.ev.uid, { ...meeting, title: String(meeting.title || '').replace(/^\s*postponed\s*[:\-–]\s*/i, ''), organiserName: String(meeting.organiserName || '').trim() });
     store.log(`Sent "${inv.ev.title}" ${inv.when} to ${to.length} recipient(s)${replaced ? ' (old invite cancelled first)' : ''}`);
     const msg = (r && r.message) || `Invite sent to ${to.join(', ')}`;
     const keptMsg = kept.length ? ` Kept from the earlier invite: ${kept.join(', ')}.` : '';
     const replacedMsg = replaced ? ` The old invite (${replaced.when}) was cancelled first and a new one sent, so calendars at ${domains.join(', ')} show only the new one.` : '';
-    return ({ sent: true, review, updated: updating, replaced: Boolean(replaced), kept, when: inv.when,
-      message: updating ? `Update sent: the meeting moves from ${earlier.when} to ${inv.when}.${keptMsg}${replacedMsg} ${msg}` : `${msg}${replacedMsg}` });
+    const moved = earlier && earlier.when !== inv.when ? `the meeting moves from ${earlier.when} to ${inv.when}` : `${inv.ev.title} (${inv.when})`;
+    return ({ sent: true, review, updated: updating, postponed: Boolean(meeting.postponed), replaced: Boolean(replaced), kept, when: inv.when, uid: inv.ev.uid, title: inv.ev.title,
+      message: meeting.postponed ? `Marked as postponed: "${inv.ev.title}" stays at ${inv.when} as free time, with no reminder.${replacedMsg} ${msg}`
+        : updating ? `Update sent: ${moved}.${keptMsg}${replacedMsg} ${msg}` : `${msg}${replacedMsg}` });
 }
 
 /** Cancel a sent invite. body: { uid, from, review } */

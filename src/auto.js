@@ -16,7 +16,7 @@ const fs = require('fs');
 const path = require('path');
 const store = require('./store');
 const sentlog = require('./sentlog');
-const { parse, splitNumbered } = require('./parser');
+const { parse, splitNumbered, findWhen, fmtIST } = require('./parser');
 const { planJobs } = require('./bundler');
 const { extractText } = require('./extract');
 const { meetingFromParse, earlierFor } = require('./meeting');
@@ -143,6 +143,115 @@ function classify(m, text, hasDoc) {
   return { verdict: 'sure', reason: 'Date, time and title are clear' };
 }
 
+// ---------- replies to an invite: new time, postponed, cancelled (always wait for the user's OK) ----------
+const MOVE_RE = /\b(mov(?:e|ed|ing)|shift(?:ed|ing)?|postpone[ds]?|prepone[ds]?|re-?schedul\w*|chang(?:e|ed)|instead|now (?:at|on)|new (?:date|time)|revised|will be held|to be held|will now be|deferred)\b/i;
+const POSTPONE_RE = /\b(postpone[ds]?|deferred|defer|re-?schedul\w*|later|another (?:day|time|date)|some other (?:day|time|date)|next week|tbd|to be (?:decided|confirmed|announced|intimated)|on hold|not today|new (?:date|time) (?:will|shall) be)\b/i;
+// outside a reply, only clear wording counts ("postponed", "deferred", "this meeting … later")
+const STRICT_POSTPONE_RE = /\b(postpone[ds]?|deferred|re-?schedul\w*|on hold)\b|\b(?:this|the|today'?s|tomorrow'?s) (?:meeting|review|discussion|call|session|vc)\b[^.\n]{0,60}\blater\b/i;
+const MEETING_REF_RE = /\b(meeting|review|discussion|call|session|vc|briefing|presentation|workshop)\b/i;
+const REPLY_CANCEL_RE = /\b(cancel+ed|cancel+ation|called off|(?:will|would|shall) not (?:be )?(?:held|happen|take place)|won'?t (?:be held|happen|take place)|not happening)\b/i;
+const INTENT_LABEL = { update: 'new date or time', postpone: 'postponed, no new time given', cancel: 'cancelled' };
+
+/** What a reply says about the meeting: 'update' | 'postpone' | 'cancel' | null (nothing about it) */
+function replyIntent(text, received, strict = false) {
+  const t = String(text || '');
+  const postpone = (strict ? STRICT_POSTPONE_RE : POSTPONE_RE).test(t);
+  if ((MOVE_RE.test(t) || postpone) && newWhenText(t)) return 'update';
+  if (postpone) return 'postpone';
+  if (!strict && REPLY_CANCEL_RE.test(t)) return 'cancel';
+  return null;
+}
+
+// the part of a message that gives the NEW date or time: after "moved / postponed / shifted…" ("Tomorrow's meeting is
+// postponed" names the old day, not a new one); "5 pm instead" has it before the word. Null when there is none.
+function newWhenText(t) {
+  const m = MOVE_RE.exec(t) || POSTPONE_RE.exec(t);
+  const after = m ? t.slice(m.index) : t;
+  const has = (x) => { const w = findWhen(x, new Date()); return Boolean(w.start || w.date); };
+  if (has(after)) return after;
+  if (/\binstead\b/i.test(t) && has(t)) return t;
+  return null;
+}
+
+// the meeting as now on calendars (the latest details sent), in page fields
+function currentOf(row) {
+  const d = sentlog.details(row.uid) || {};
+  const s = fmtIST(new Date(row.start)), e = fmtIST(new Date(row.end));
+  return { title: String(d.title || row.title).replace(/^\s*postponed\s*[:\-–]\s*/i, ''), date: s.iso.slice(0, 10), start: d.allDay ? '' : s.time, end: d.allDay ? '' : e.time,
+    allDay: Boolean(d.allDay), venue: d.venue || '', link: d.link || '', participants: d.participants || '', description: d.description || '' };
+}
+// the meeting with the reply's new date and/or time (the length stays the same unless an end time is given)
+function movedTo(cur, text, received) {
+  const w = findWhen(newWhenText(text) || text, received);
+  const m = { ...cur, date: w.date || cur.date };
+  if (w.start) {
+    const mins = (hm) => { const [h, mi] = hm.split(':').map(Number); return h * 60 + mi; };
+    const len = cur.start && cur.end ? Math.max(15, mins(cur.end) - mins(cur.start)) : 60;
+    const end = w.endGiven ? w.end : (() => { const x = Math.min(mins(w.start) + len, 23 * 60 + 59); return `${String(Math.floor(x / 60)).padStart(2, '0')}:${String(x % 60).padStart(2, '0')}`; })();
+    Object.assign(m, { start: w.start, end, allDay: false });
+  }
+  return { meeting: m, weekdayOnly: w.dateKind === 'weekday' };
+}
+// the invite a reply is about: one sent from the quoted message, one still waiting, or (sent by hand / before 2.2) one
+// whose title is in the quoted message
+function findTarget(rt) {
+  const uid = sentlog.uidForSource(rt.key);
+  const row = uid && sentlog.active(uid);
+  if (row) return { type: 'sent', row };
+  const p = pendingList().find((x) => String(x.key || '').split('|').includes(rt.key));
+  if (p) return { type: 'pending', p };
+  const quoted = rt.text || rt.docName || '';
+  if (!quoted.trim()) return null;
+  const qp = parse(quoted, { ref: new Date(rt.at), receivedSetByUser: true });
+  const guess = (qp && qp.title && sentlog.findForCancel(qp.title)) || sentlog.findForCancel(quoted);
+  return guess ? { type: 'sent', row: guess, guessed: true } : null;
+}
+const choicesNow = () => sentlog.cancellable().slice(0, 40).map((x) => ({ uid: x.uid, title: x.title, when: x.when }));
+
+/** A reply (or a message clearly about postponing a meeting) goes to "Needs your OK" with what to do. */
+function replyPending({ msg, chat, row, guessed, intent, quoted, ctx }) {
+  const cur = row ? currentOf(row) : null;
+  let meeting = cur || { title: '', date: '', start: '', end: '' };
+  let reason;
+  const about = row ? `"${String(row.title).replace(/^\s*postponed\s*[:\-–]\s*/i, '')}" (${row.when})` : 'a meeting';
+  const lead = quoted ? 'Reply to' : 'About';
+  if (intent === 'update' && cur) {
+    const mv = movedTo(cur, msg.text, new Date(msg.at));
+    meeting = mv.meeting;
+    reason = `${lead} ${about}: new date or time. Check it, then send the update.${mv.weekdayOnly ? ' The message gives a weekday, not a date: check the date.' : ''}`;
+  } else if (intent === 'postpone') reason = `${lead} ${about}: postponed, no new time given.`;
+  else if (intent === 'cancel') reason = `${lead} ${about}: cancelled.`;
+  else reason = `${lead} ${about}: new date or time.`;
+  if (!row) reason = intent === 'postpone' ? 'Says a meeting is postponed. Which one? Pick it below.' : reason + ' Pick the meeting below.';
+  else if (guessed) reason += ' (Matched by title: check it is the right meeting.)';
+  addPending({ chat: chat.name, jid: chat.jid, chatType: chat.type, sender: msg.sender, receivedAt: msg.at, original: msg.text, docs: [], key: msg.key,
+    kind: 'reply', intent, reason, meeting, quoted: quoted || null, target: row ? { uid: row.uid, title: row.title, when: row.when, guessed: Boolean(guessed) } : null, choices: choicesNow() });
+  ctx.waiting++;
+  note('waiting', { title: row ? row.title : (meeting.title || 'A meeting'), when: row ? row.when : '', chat: chat.name, sender: msg.sender, detail: reason });
+}
+
+/** A reply to an earlier message. True when it was dealt with here (it is about a meeting sent or waiting). */
+function handleReply(msg, chat, ctx) {
+  const rt = msg.replyTo;
+  const target = findTarget(rt);
+  if (!target) return false;
+  const intent = replyIntent(msg.text, new Date(msg.at));
+  if (!intent) { ctx.ignored++; return true; } // "Noted", "Will attend": nothing changes
+  const quoted = { text: rt.text || rt.docName || '', sender: rt.sender, at: rt.at };
+  if (target.type === 'pending') {
+    // the invite itself still waits for the user's OK: show the reply on its card
+    const l = pendingList();
+    const x = l.find((y) => y.id === target.p.id);
+    x.replies = [...(x.replies || []).filter((r) => r.key !== msg.key), { key: msg.key, sender: msg.sender, at: msg.at, text: msg.text, intent }];
+    savePending(l);
+    ctx.waiting++;
+    note('waiting', { title: x.meeting.title, chat: chat.name, sender: msg.sender, detail: `Reply to an invite waiting for your OK: ${INTENT_LABEL[intent]}` });
+    return true;
+  }
+  replyPending({ msg, chat, row: target.row, guessed: target.guessed, intent, quoted, ctx });
+  return true;
+}
+
 // ---------- one run ----------
 let running = null;
 const myIds = () => (store.get().groups.find((g) => g.id === store.MY_IDS) || { members: [] }).members;
@@ -184,6 +293,12 @@ async function handle(job, chat, ctx) {
   const hasDoc = job.msgs.some((x) => x.doc);
   const docs = job.msgs.filter((x) => x.doc).map((x) => x.doc.name);
   const text = job.msgs.map((x) => x.text).filter(Boolean).join('\n\n');
+  // not a reply, but clearly about postponing or moving a meeting: wait for the user's OK, with the meeting to pick
+  const strictIntent = !hasDoc && !m.cancel && job.msgs.length === 1 && MEETING_REF_RE.test(text) ? replyIntent(text, ref, true) : null;
+  if (strictIntent) {
+    const guess = (m.title && sentlog.findForCancel(m.title)) || sentlog.findForCancel(text);
+    if (strictIntent === 'postpone' || guess) { replyPending({ msg: first, chat, row: guess, guessed: Boolean(guess), intent: strictIntent, quoted: null, ctx }); return; }
+  }
   const c = classify(m, text || job.parseText, hasDoc);
   const info = { chat: chat.name, jid: chat.jid, chatType: chat.type, sender: [...new Set(job.msgs.map((x) => x.sender))].join(', '),
     receivedAt: first.at, original: job.originalText, docs, key: job.msgs.map((x) => x.key).join('|') };
@@ -222,6 +337,7 @@ async function handle(job, chat, ctx) {
     const r = await sendMeeting({ meeting: fields, to: myIds(), from, pasted: job.originalText, fileNames: docs, updateChoice: earlier ? 'update' : 'new' });
     if (r.duplicate) { ctx.skipped++; note('skipped', { title: m.title, chat: chat.name, sender: info.sender, detail: 'The same message was sent before' }); return; }
     if (!r.sent) throw new Error(r.message || 'Not sent');
+    sentlog.linkSources(info.key, r.uid);
     ctx.done++;
     note(r.updated ? 'updated' : 'sent', { title: m.title, when: r.when, chat: chat.name, sender: info.sender, detail: r.message });
   } catch (e) {
@@ -253,7 +369,9 @@ async function run({ now = new Date(), why = 'scheduled' } = {}) {
         const young = msgs.filter((x) => Date.parse(x.at) > cutoff);
         if (young.length) { const t = Date.parse(young[0].at) - BURST_MIN * 60000; msgs = msgs.filter((x) => Date.parse(x.at) <= Math.min(cutoff, t)); }
         if (!msgs.length) continue;
-        for (const job of await messagesToJobs(msgs)) await handle(job, w, ctx);
+        // replies to an invite (sent or waiting) are handled on their own; the rest as before
+        const rest = msgs.filter((x) => !(x.replyTo && x.text && x.text.trim() && handleReply(x, w, ctx)));
+        if (rest.length) for (const job of await messagesToJobs(rest)) await handle(job, w, ctx);
         s.seen[w.jid] = msgs[msgs.length - 1].at;
       }
       s.lastError = null;
@@ -300,7 +418,35 @@ function status(now = new Date()) {
 }
 
 // ---------- the user's decision on a waiting invite ----------
-async function decide(id, { action, meeting, updateChoice } = {}) {
+async function decideReply(p, { action, meeting, target }) {
+  const from = store.get().settings.sendFrom;
+  const uid = target || (p.target && p.target.uid);
+  const row = uid && sentlog.active(uid);
+  if (!row) throw new Error(uid ? 'That meeting is no longer on calendars (cancelled already?).' : 'Pick the meeting first.');
+  const to = row.to.split(/\s*,\s*/).filter(Boolean);
+  const done = (type, r, detail) => {
+    savePending(pendingList().filter((x) => x.id !== p.id));
+    sentlog.linkSources(p.key, r.uid || row.uid);
+    note(type, { title: r.title || row.title, when: r.when, chat: p.chat, sender: p.sender, detail: detail + ' (with your OK)' });
+    return { done: true, ...r };
+  };
+  if (action === 'cancel') {
+    const r = await cancelMeeting({ uid: row.uid, from });
+    return done('cancelled', r, r.message);
+  }
+  if (action === 'postpone') {
+    const r = await sendMeeting({ meeting: { ...currentOf(row), postponed: true }, to, from, pasted: p.original, confirmResend: true, updateOf: row.uid });
+    if (!r.sent) throw new Error(r.message || 'Not sent');
+    return done('postponed', r, r.message);
+  }
+  // 'send': the update with the new date or time (as checked or changed on the card)
+  const fields = { ...currentOf(row), ...(p.meeting || {}), ...(meeting || {}), postponed: false };
+  const r = await sendMeeting({ meeting: fields, to, from, pasted: p.original, confirmResend: true, updateOf: row.uid });
+  if (!r.sent) throw new Error(r.message || 'Not sent');
+  return done('updated', r, r.message);
+}
+
+async function decide(id, { action, meeting, updateChoice, target } = {}) {
   const l = pendingList();
   const p = l.find((x) => x.id === id);
   if (!p) throw new Error('That item is no longer waiting');
@@ -310,6 +456,7 @@ async function decide(id, { action, meeting, updateChoice } = {}) {
     return { done: true };
   }
   const from = store.get().settings.sendFrom;
+  if (p.kind === 'reply') return decideReply(p, { action, meeting, target });
   if (p.kind === 'cancel') {
     if (!p.cancelOf) throw new Error('No matching invite to cancel');
     const r = await cancelMeeting({ uid: p.cancelOf.uid, from });
@@ -320,6 +467,7 @@ async function decide(id, { action, meeting, updateChoice } = {}) {
   const fields = { ...p.meeting, ...(meeting || {}) };
   const r = await sendMeeting({ meeting: fields, to: myIds(), from, pasted: p.original, fileNames: p.docs, confirmResend: true, updateChoice });
   if (!r.sent) return r; // possibleUpdate: the page asks "Is this an update?" and sends again with the answer
+  sentlog.linkSources(p.key, r.uid);
   savePending(pendingList().filter((x) => x.id !== id));
   note(r.updated ? 'updated' : 'sent', { title: fields.title, when: r.when, chat: p.chat, sender: p.sender, detail: r.message + ' (with your OK)' });
   return { done: true, ...r };
@@ -335,5 +483,5 @@ function startScheduler() {
   setTimeout(tick, 5000).unref?.();
 }
 
-module.exports = { run, status, configure, decide, classify, isDue, latestDue, nextRun, cleanSchedule, startScheduler, setWhatsApp, whatsapp,
+module.exports = { run, status, configure, decide, classify, replyIntent, findTarget, isDue, latestDue, nextRun, cleanSchedule, startScheduler, setWhatsApp, whatsapp,
   saveWatch, watch, pendingList, activity, DEFAULT_SCHEDULE, SETTLE_MIN };

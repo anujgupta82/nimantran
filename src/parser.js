@@ -634,4 +634,26 @@ function splitNumbered(text) {
   return items.map((t) => (head ? head + '\n' + t : t));
 }
 
-module.exports = { splitNumbered, parse, fmtIST, describeWhen, istToDate };
+/**
+ * The date and time in a short reply ("Moved to 5 pm", "Shifted to tomorrow 11 am", "Postponed to 30 December 4 pm").
+ * received: when the reply came (Date). Returns { date: 'YYYY-MM-DD' | null, dateKind, start: 'HH:MM' | null,
+ * end: 'HH:MM' | null, endGiven } — null parts were not in the reply.
+ */
+function findWhen(text, received) {
+  const clean = stripFormatting(normalise(String(text || ''))).replace(URL_RE, ' ');
+  const ref = istParts(received || new Date());
+  const hit = findDate(clean, ref).first;
+  let date = null, dateKind = 'none';
+  if (hit) {
+    const y = hit.y != null ? hit.y : resolveYear(hit.m, hit.d, null, ref);
+    if (validDate(y, hit.m, hit.d)) {
+      date = `${y}-${String(hit.m + 1).padStart(2, '0')}-${String(hit.d).padStart(2, '0')}`;
+      dateKind = hit.weekdayOnly ? 'weekday' : hit.relative ? 'relative' : 'written';
+    }
+  }
+  const t = findTime(clean);
+  const hm = (min) => `${String(Math.floor(min / 60) % 24).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
+  return { date, dateKind, start: t ? hm(t.start) : null, end: t && t.explicitEnd ? hm(t.end) : null, endGiven: Boolean(t && t.explicitEnd) };
+}
+
+module.exports = { splitNumbered, parse, fmtIST, describeWhen, istToDate, findWhen };

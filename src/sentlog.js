@@ -73,7 +73,7 @@ function rows() {
 // Title without "Updated:", "Rescheduled:", "Fwd:" and the like, punctuation, spacing or capitals
 function titleKey(t) {
   let s = String(t || '').toLowerCase().trim();
-  const lead = /^(updated|update|rescheduled|revised|re|fw|fwd|invitation|invite|reminder)\s*[:\-]\s*/;
+  const lead = /^(updated|update|rescheduled|revised|re|fw|fwd|invitation|invite|reminder|postponed)\s*[:\-]\s*/;
   while (lead.test(s)) s = s.replace(lead, '');
   return s.replace(/[^a-z0-9]+/g, ' ').trim();
 }
@@ -113,4 +113,29 @@ function saveDetails(uid, m) {
 }
 function details(uid) { return readDetails()[uid] || null; }
 
-module.exports = { fingerprint, record, find, findEarlier, titleKey, saveDetails, details, cancellable, findForCancel, findSameActive, uidUsed, latestByUid, FILE, DETAILS };
+// Which WhatsApp messages each invite came from (data/sources.json: { messageKey: inviteId }), so a reply to that
+// message can be matched to the invite
+const SOURCES = path.join(path.dirname(FILE), 'sources.json');
+function readSources() { try { return JSON.parse(fs.readFileSync(SOURCES, 'utf8')); } catch { return {}; } }
+function linkSources(keys, uid) {
+  if (!uid) return;
+  const all = readSources();
+  for (const k of [].concat(keys || []).flatMap((x) => String(x).split('|')).filter(Boolean)) all[k] = uid;
+  fs.writeFileSync(SOURCES, JSON.stringify(all, null, 2));
+}
+const uidForSource = (key) => readSources()[key] || null;
+// an invite replaced by a new one (cancel-then-resend for some .gov calendars): its messages now point to the new one
+function remapSources(oldUid, newUid) {
+  if (!oldUid || !newUid || oldUid === newUid) return;
+  const all = readSources();
+  let changed = false;
+  for (const k of Object.keys(all)) if (all[k] === oldUid) { all[k] = newUid; changed = true; }
+  if (changed) fs.writeFileSync(SOURCES, JSON.stringify(all, null, 2));
+}
+// the latest row of an invite, shaped like findEarlier's answer; null if unknown or cancelled
+function active(uid) {
+  const r = latestByUid().find((x) => x.uid === uid);
+  return r && !r.cancelled ? r : null;
+}
+
+module.exports = { linkSources, uidForSource, remapSources, active, fingerprint, record, find, findEarlier, titleKey, saveDetails, details, cancellable, findForCancel, findSameActive, uidUsed, latestByUid, FILE, DETAILS };

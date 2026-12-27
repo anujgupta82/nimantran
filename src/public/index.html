@@ -110,7 +110,7 @@
   .autobar { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
   .switch { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; font-size: 15px; cursor: pointer; }
   .switch input { width: 18px; height: 18px; }
-  .autostat { flex: 1; color: var(--muted); font-size: 13px; min-width: 260px; }
+  .autostat { flex: 1; color: var(--muted); font-size: 13px; min-width: 260px; line-height: 1.6; }
   .autostat b { color: var(--text); font-weight: 600; }
   .badge { display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: 10px; background: var(--blue-light); color: var(--blue-dark); }
   .badge.trial { background: var(--orange-light); color: #8a4500; }
@@ -141,6 +141,9 @@
   details.manual > summary::before { content: '▸ '; }
   details.manual[open] > summary::before { content: '▾ '; }
   details.manual > main { padding: 14px 0 0; }
+.wait .quote { border-left: 3px solid #26a69a; background: #f1f8f7; padding: 6px 10px; margin: 6px 0; border-radius: 4px; white-space: pre-wrap; font-size: 13px; }
+.wait .replies { background: #fff8e1; padding: 6px 10px; margin: 6px 0; border-radius: 4px; font-size: 13px; }
+.badge.postponed { background: #ede7f6; color: #4527a0; }
 </style>
 </head>
 <body>
@@ -767,7 +770,7 @@ function renderSettingsTab() {
 // ==================== automatic mode (v2.0) ====================
 let autoTab = 'waiting';
 let autoSt = null;
-const TYPE_LABEL = { suggested: 'Suggestions', watching: 'Who\'s watched', sent: 'Sent', updated: 'Updated', cancelled: 'Cancelled', waiting: 'Needs your OK', skipped: 'Skipped', ignored: 'Ignored', error: 'Problem' };
+const TYPE_LABEL = { postponed: 'Postponed', suggested: 'Suggestions', watching: 'Who\'s watched', sent: 'Sent', updated: 'Updated', cancelled: 'Cancelled', waiting: 'Needs your OK', skipped: 'Skipped', ignored: 'Ignored', error: 'Problem' };
 function fmtTime(iso) {
   if (!iso) return '';
   const d = new Date(iso);
@@ -790,15 +793,17 @@ async function autoLoad() {
     parts.push(st.hasRules ? '<b>Off.</b> Switch it on to start checking the chats in <b>Who\'s watched</b>.' : '<b>Off.</b> First choose who to watch in <b>Who\'s watched</b>, then switch it on.');
   } else {
     const wc = st.watchCounts;
-    parts.push(wc ? `<b>On</b> · watching ${wc.groups} group${wc.groups === 1 ? '' : 's'} and ${wc.people} ${wc.people === 1 ? 'person' : 'people'}` : '<b>On</b>');
-    if (st.nextRun) parts.push(`next check <b>${fmtTime(st.nextRun)}</b>`);
+    // one fact per line: watching / next check / last check / what the last check did
+    parts.push(wc ? `<b>On</b> · Watching ${wc.groups} group${wc.groups === 1 ? '' : 's'} and ${wc.people} ${wc.people === 1 ? 'person' : 'people'}` : '<b>On</b>');
+    if (st.nextRun) parts.push(`Next check: <b>${fmtTime(st.nextRun)}</b>`);
     if (st.lastRun && st.lastResult) {
       const r = st.lastResult;
-      parts.push(`last check ${fmtTime(st.lastRun)}: ${r.done} done, ${r.waiting} need your OK${r.skipped ? `, ${r.skipped} already in calendar` : ''}`);
+      parts.push(`Last check: ${fmtTime(st.lastRun)}`);
+      parts.push(`Result: ${r.done} done, ${r.waiting} need your OK${r.skipped ? `, ${r.skipped} already in calendar` : ''}`);
     }
   }
-  let html = parts.join(' · ');
-  if (st.enabled && st.trial) html += ` <span class="badge trial">Trial until ${fmtTime(st.trialEnds)}: every invite waits for your OK</span>`;
+  let html = parts.map((x) => `<div>${x}</div>`).join('');
+  if (st.enabled && st.trial) html += `<div style="margin-top:4px"><span class="badge trial">Trial until ${fmtTime(st.trialEnds)}: every invite waits for your OK</span></div>`;
   $('autoStat').innerHTML = html;
   status('autoMsg', st.lastError ? 'bad' : '', st.lastError ? 'Last check had a problem: ' + st.lastError : '');
   $('waitCount').classList.toggle('hidden', !st.waiting);
@@ -845,6 +850,7 @@ function waitCard(p) {
   const orig = el('pre', {}, p.original || '');
   const btns = el('div', { class: 'btns' });
   const msg = el('div', { class: 'status' });
+  if (p.kind === 'reply') return replyCard(p, { head, why, btns, msg, box, inp, f });
   if (p.kind === 'cancel') {
     const c = p.cancelOf || {};
     btns.append(el('button', { class: 'danger', onclick: () => decideWait(p, box, msg, {}) }, `Cancel "${c.title || m.title}"${c.when ? ' (' + c.when + ')' : ''}`),
@@ -860,8 +866,55 @@ function waitCard(p) {
   btns.append(el('button', { onclick: () => decideWait(p, box, msg, collect(box)) }, 'Send'),
     el('button', { class: 'light', onclick: () => ignoreWait(p, box) }, 'Ignore'),
     el('span', { class: 'muted', style: 'align-self:center' }, `Goes to My IDs from ${(autoSt && autoSt.sendFrom) || 'the "Send from" account'}`));
-  box.append(head, why, orig, fields, btns, msg);
+  const replies = (p.replies || []).length ? el('div', { class: 'replies' }, el('b', {}, 'Replies since: '),
+    ...p.replies.map((r) => el('div', {}, `${r.sender} · ${fmtTime(r.at)}: `, el('i', {}, r.text), ' ', el('span', { class: 'badge waiting' }, INTENT_TEXT[r.intent] || '')))) : '';
+  box.append(head, why, orig, replies, fields, btns, msg);
   return box;
+}
+const INTENT_TEXT = { update: 'new date or time', postpone: 'postponed', cancel: 'cancelled' };
+// a reply about a meeting already sent: new time, postponed or cancelled. Nothing is sent until you click.
+function replyCard(p, { head, why, btns, msg, box, inp, f }) {
+  const m = p.meeting || {};
+  const quote = p.quoted ? el('div', { class: 'quote' }, el('div', { class: 'muted' }, `Replying to ${p.quoted.sender || ''}${p.quoted.at ? ' · ' + fmtTime(p.quoted.at) : ''}`), p.quoted.text) : '';
+  const orig = el('pre', {}, p.original || '');
+  const pick = el('select', {}, el('option', { value: '' }, 'Pick the meeting…'),
+    ...(p.choices || []).map((c) => el('option', { value: c.uid }, `${c.title} · ${c.when}`)));
+  if (p.target && !(p.choices || []).some((c) => c.uid === p.target.uid)) pick.append(el('option', { value: p.target.uid }, `${p.target.title} · ${p.target.when}`));
+  pick.value = p.target ? p.target.uid : '';
+  const meetingRow = el('div', { class: 'grid2', style: 'margin:8px 0' }, f('Meeting this is about', pick), el('div', {}));
+  const go = (action) => decideReply(p, box, msg, action, pick);
+  let fields = '';
+  if (p.intent === 'update') {
+    const desc = el('textarea', { rows: 2 }); desc.value = m.description || ''; desc.dataset.k = 'description';
+    fields = el('div', {},
+      el('div', { class: 'grid' }, f('Title', inp('title')), f('New date', inp('date', 'date')), f('New start (IST)', inp('start', 'time')), f('New end (IST)', inp('end', 'time'))),
+      el('div', { class: 'grid2' }, f('Venue', inp('venue')), f('Online meeting link', inp('link'))));
+    btns.append(el('button', { onclick: () => go('send') }, 'Send the update'),
+      el('button', { class: 'light', onclick: () => go('postpone') }, 'Mark as postponed instead'));
+  } else if (p.intent === 'postpone') {
+    btns.append(el('button', { onclick: () => go('postpone') }, 'Mark as postponed'),
+      el('button', { class: 'danger', onclick: () => go('cancel') }, 'Cancel the invite'));
+  } else {
+    btns.append(el('button', { class: 'danger', onclick: () => go('cancel') }, 'Cancel the invite'),
+      el('button', { class: 'light', onclick: () => go('postpone') }, 'Mark as postponed instead'));
+  }
+  btns.append(el('button', { class: 'light', onclick: () => ignoreWait(p, box) }, 'Keep it as it is'),
+    el('span', { class: 'muted', style: 'align-self:center' }, 'Goes to the same people as the invite'));
+  const help = p.intent === 'cancel' ? '' : el('p', { class: 'muted', style: 'margin:4px 0 0' },
+    'Mark as postponed: the meeting stays at its old time, titled "POSTPONED: …", shown as free time, with no reminder. When a new time comes, the same invite moves.');
+  box.append(head, why, quote, orig, meetingRow, fields, btns, help, msg);
+  return box;
+}
+async function decideReply(p, box, msg, action, pick) {
+  if (!pick.value) { msg.className = 'status bad'; msg.textContent = 'Pick the meeting first.'; return; }
+  if (action === 'cancel' && !confirm('Cancel this meeting for everyone the invite went to?')) return;
+  try {
+    msg.className = 'status info'; msg.textContent = 'Sending…';
+    const r = await api('POST', '/api/pending/' + p.id, { action, target: pick.value, meeting: action === 'send' ? collect(box) : undefined });
+    if (!r.done) throw new Error(r.message || 'Not sent');
+    msg.className = 'status good'; msg.textContent = r.message || 'Done.';
+    setTimeout(async () => { await autoLoad(); renderWaiting(); }, 1200);
+  } catch (e) { msg.className = 'status bad'; msg.textContent = e.message; }
 }
 function collect(box) { const o = {}; box.querySelectorAll('[data-k]').forEach((i) => { o[i.dataset.k] = i.value; }); return o; }
 async function decideWait(p, box, msg, meeting, updateChoice) {

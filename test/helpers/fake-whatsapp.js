@@ -8,10 +8,10 @@ const { APPLE_EPOCH } = require('../../src/whatsapp');
 const SCHEMA = `
 CREATE TABLE ZWACHATSESSION (Z_PK INTEGER PRIMARY KEY, ZCONTACTJID TEXT, ZPARTNERNAME TEXT, ZSESSIONTYPE INTEGER, ZLASTMESSAGEDATE REAL);
 CREATE TABLE ZWAGROUPMEMBER (Z_PK INTEGER PRIMARY KEY, ZCHATSESSION INTEGER, ZMEMBERJID TEXT, ZCONTACTNAME TEXT, ZFIRSTNAME TEXT, ZISACTIVE INTEGER);
-CREATE TABLE ZWAMEDIAITEM (Z_PK INTEGER PRIMARY KEY, ZMESSAGE INTEGER, ZMEDIALOCALPATH TEXT, ZTITLE TEXT);
+CREATE TABLE ZWAMEDIAITEM (Z_PK INTEGER PRIMARY KEY, ZMESSAGE INTEGER, ZMEDIALOCALPATH TEXT, ZTITLE TEXT, ZMETADATA BLOB);
 CREATE TABLE ZWAPROFILEPUSHNAME (Z_PK INTEGER PRIMARY KEY, ZJID TEXT, ZPUSHNAME TEXT);
 CREATE TABLE ZWAMESSAGE (Z_PK INTEGER PRIMARY KEY, ZCHATSESSION INTEGER, ZISFROMME INTEGER, ZTEXT TEXT, ZMESSAGEDATE REAL,
-  ZGROUPMEMBER INTEGER, ZMEDIAITEM INTEGER, ZFROMJID TEXT, ZMESSAGETYPE INTEGER);
+  ZGROUPMEMBER INTEGER, ZMEDIAITEM INTEGER, ZFROMJID TEXT, ZMESSAGETYPE INTEGER, ZSTANZAID TEXT);
 `;
 const q = (v) => (v == null ? 'NULL' : `'${String(v).replace(/'/g, "''")}'`);
 const apple = (d) => new Date(d).getTime() / 1000 - APPLE_EPOCH;
@@ -32,8 +32,11 @@ function createFakeWhatsApp(dir) {
       run(`INSERT INTO ZWAGROUPMEMBER (Z_PK, ZCHATSESSION, ZMEMBERJID, ZCONTACTNAME, ZISACTIVE) VALUES (${++pk}, ${chats.get(groupJid)}, ${q(jid)}, ${q(name)}, ${active ? 1 : 0})`);
       return this;
     },
-    /** msg: { jid, text, at, member: { jid, name }, fromMe, doc: { file: source path, name } } */
-    message({ jid, text = null, at, member, fromMe = false, doc }) {
+    /**
+     * msg: { jid, text, at, member: { jid, name }, fromMe, doc: { file: source path, name }, id, replyTo }
+     * id: the message's WhatsApp ID (ZSTANZAID); replyTo: the ID of the message it replies to (kept in ZMETADATA)
+     */
+    message({ jid, text = null, at, member, fromMe = false, doc, id: stanza, replyTo }) {
       const s = chats.get(jid);
       let memberPk = 'NULL', mediaPk = 'NULL';
       if (member) { memberPk = ++pk; run(`INSERT INTO ZWAGROUPMEMBER (Z_PK, ZCHATSESSION, ZMEMBERJID, ZCONTACTNAME, ZISACTIVE) VALUES (${memberPk}, ${s}, ${q(member.jid)}, ${q(member.name)}, 1)`); }
@@ -42,10 +45,16 @@ function createFakeWhatsApp(dir) {
         mediaPk = ++pk;
         const rel = `Media/${jid}/a/b/${doc.name}`;
         if (doc.file) { fs.mkdirSync(path.dirname(path.join(dir, 'Message', rel)), { recursive: true }); fs.copyFileSync(doc.file, path.join(dir, 'Message', rel)); }
-        run(`INSERT INTO ZWAMEDIAITEM VALUES (${mediaPk}, ${id}, ${q(rel)}, ${q(doc.caption || null)})`);
+        run(`INSERT INTO ZWAMEDIAITEM (Z_PK, ZMESSAGE, ZMEDIALOCALPATH, ZTITLE) VALUES (${mediaPk}, ${id}, ${q(rel)}, ${q(doc.caption || null)})`);
         text = text || doc.name;
+      } else if (replyTo) {
+        // like WhatsApp: a text reply gets a media row whose metadata (a protobuf) carries the quoted message's ID
+        mediaPk = ++pk;
+        const id8 = Buffer.from(replyTo);
+        const blob = Buffer.concat([Buffer.from([0x0a, id8.length]), id8, Buffer.from([0x12, 0x03]), Buffer.from('xyz')]).toString('hex');
+        run(`INSERT INTO ZWAMEDIAITEM (Z_PK, ZMESSAGE, ZMETADATA) VALUES (${mediaPk}, ${id}, X'${blob}')`);
       }
-      run(`INSERT INTO ZWAMESSAGE VALUES (${id}, ${s}, ${fromMe ? 1 : 0}, ${q(text)}, ${apple(at)}, ${memberPk}, ${mediaPk}, ${q(member ? member.jid : jid)}, ${doc ? 8 : 0})`);
+      run(`INSERT INTO ZWAMESSAGE VALUES (${id}, ${s}, ${fromMe ? 1 : 0}, ${q(text)}, ${apple(at)}, ${memberPk}, ${mediaPk}, ${q(member ? member.jid : jid)}, ${doc ? 8 : 0}, ${q(stanza || ('ID' + id + 'X'.repeat(16)).slice(0, 20))})`);
       run(`UPDATE ZWACHATSESSION SET ZLASTMESSAGEDATE = ${apple(at)} WHERE Z_PK = ${s}`);
       return this;
     },
