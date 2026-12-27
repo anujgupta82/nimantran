@@ -8,6 +8,8 @@ Meeting invites often come as WhatsApp messages or forwarded PDFs, not as calend
 
 **New in version 2.0: automatic mode.** Choose the WhatsApp groups and contacts where invites come from, and Nimantran checks them a few times a day on its own. When an invite is clear, it sends the calendar invite for you. When it isn't sure, it waits for your OK.
 
+**New in version 2.3: look back.** Read the last few days of your watched chats again (3, 5, 7, or any number up to 30). Handy after you add new chats, or after the Mac was off for a while. Everything it finds waits for your OK.
+
 **New in version 2.2: replies.** When someone replies to an invite in WhatsApp ("Moved to 5 pm", "We will have this meeting later", "This stands cancelled"), Nimantran finds the meeting that reply is about and offers to update it, mark it postponed, or cancel it. It waits for your OK.
 
 **New in version 2.1: Who's watched.** You build the watched list, and only that list is read. To help, Nimantran can suggest chats: pick a key person (your senior, say) and it shows the groups you share with them and everyone in those groups. You tick what to watch.
@@ -29,6 +31,7 @@ Meeting invites often come as WhatsApp messages or forwarded PDFs, not as calend
 - **See exactly what is watched:** counts at the top, and searchable lists of watched groups, watched people (with how each was added), suggestions, people with no chat yet, and who suggestions come from.
 - **Replies to an invite (new in 2.2):** a WhatsApp reply to an invite is matched to that meeting. A new date or time → **Send the update**; "later" or "postponed" with no new time → **Mark as postponed**; "cancelled" → **Cancel the invite**. Each one waits for your OK.
 - **Postponed meetings stay visible:** the meeting keeps its old slot, titled **"POSTPONED: …"**, shown as free time and with no reminder. When a new time comes, the same invite moves and its title and reminder come back.
+- **Look back (new in 2.3):** read the last 3, 5, 7 or up to 30 days of your watched chats again. Everything found waits in **Needs your OK**. Meetings already in your calendar, messages you already dealt with, and (unless you tick the box) meetings already over are left out.
 - **Activity:** a list of everything it did on its own, kept for 30 days.
 - **Paste and go:** paste a meeting message, and the title, date, time, venue, online link, participants and description fill in on their own.
 - **Reads the usual formats:** WhatsApp messages, copies of Google Calendar and Teams invites, one-line invites like `Review, Thursday 12 PM, CEO Office`, and numbered lists of several meetings.
@@ -199,7 +202,20 @@ Everything works. Delete the test meeting from your calendar.
 
    ![Suggest from a person: everyone in those groups](docs/screenshots/18-suggest-people.png)
 
-5. **Switch on Automatic mode** at the top.
+5. **Switch on Automatic mode** at the top. Under the switch, **● ON** shows in green when it is on, and **● OFF** in red when it is off. Next to it, one line each:
+
+   | Line | Example |
+   |---|---|
+   | What is watched | Watching 22 groups and 138 people |
+   | Next check | Next check: Sun 27-12-2026, 22:00 |
+   | Last check | Last check: Sun 27-12-2026, 18:51 |
+   | What the last check did | Result: 0 done, 0 need your OK |
+
+   During the trial, an orange note below says until when every invite waits for your OK.
+
+   ![Automatic mode on](docs/screenshots/22-automatic-on.png)
+
+   ![Automatic mode off](docs/screenshots/23-automatic-off.png)
 
 For the **first 3 days**, every invite it finds waits in **Needs your OK**, even the clear ones, so you can see how well it does. After that, clear invites go out on their own.
 
@@ -244,7 +260,31 @@ The same invite forwarded twice, or a meeting already in your calendar, is not s
 
 ![A reply to an invite](docs/screenshots/21-replies.png)
 
-**Activity** lists everything it sent, updated, postponed, cancelled or skipped, kept for 30 days.
+**Look back.** Normally each check reads only the messages that came since the last check, starting from when you switched automatic mode on (or added a chat). To read past days again, click **Look back…** next to **Check now**:
+
+1. Pick **3**, **5** or **7**, or type any number of days from 1 to 30.
+2. Tick **Include meetings already over** if you want those too (left out by default).
+3. Click **Look back now**.
+
+Only the chats in **Who's watched** are read. What it finds:
+
+| Found | What happens |
+|---|---|
+| An invite (clear or not), a reply, a cancellation | Waits in **Needs your OK**, marked "Found by looking back … days". **Nothing is sent on its own**, even after the trial |
+| A meeting already in your calendar | Left out (counted) |
+| A message you already sent, cancelled, postponed or ignored, or one already waiting | Left out (counted), so it never comes back |
+| A meeting already over | Left out, unless you ticked **Include meetings already over** |
+| Not an invite | Ignored, as always |
+
+A line at the top says what it found ("Looked back 5 days: 2 now waiting for your OK, 1 already over (left out)"), the status shows "Last check: … (looked back 5 days)", and **Activity** keeps a record. Looking back doesn't change the normal checks: they carry on from where they were.
+
+Good times to look back: after adding new chats to **Who's watched** (they are read only from when you added them), or after the Mac was off or asleep for a few days.
+
+![Look back](docs/screenshots/24-look-back.png)
+
+![What a look-back found](docs/screenshots/25-look-back-found.png)
+
+**Activity** lists everything it sent, updated, postponed, cancelled, skipped or looked back on, kept for 30 days.
 
 ![Activity](docs/screenshots/16-activity.png)
 
@@ -478,6 +518,7 @@ This removes the app, the auto-start and all saved data.
   - `sent-log.txt`: a list of the invites you sent, updated and cancelled, used for the "already sent", "is this an update?" and **Sent invites** features (you can open it in TextEdit)
   - `sent-details.json`: the details of each invite as last sent, so an update can keep what the new message leaves out
   - `sources.json`: which WhatsApp message each invite came from (message IDs and invite IDs only), so a reply to it can be matched
+  - `handled.json`: IDs of messages you already sent, cancelled, postponed or ignored (IDs and dates only, kept 60 days), so a look-back never brings them back
   - `watch.json`: your watched list, the people suggestions come from, and links you made (names and WhatsApp IDs only)
   - `watch-cache.json`: when each chat was added and the last suggestions, to notice new ones (IDs and counts only)
   - `auto.json`, `pending.json`, `activity.json`: automatic mode's settings, what waits for your OK, and the last 30 days of Activity
@@ -528,7 +569,7 @@ The file is made from the tests, so it always matches the code. To make it again
 
 ```
 npm install
-npm test                         # 75 checks: reading messages, PDFs, the page's API, sending (stand-in for Mail), automatic mode, who's watched and replies (made-up WhatsApp file)
+npm test                         # 76 checks: reading messages, PDFs, the page's API, sending (stand-in for Mail), automatic mode, who's watched, replies and look back (made-up WhatsApp file)
 npm run test-cases               # writes docs/test-cases.txt: each test message and what Nimantran read from it
 INVITE_NO_MAIL=1 npm start       # run without Mail, e.g. on Linux; open http://localhost:3210
 ```
@@ -545,6 +586,7 @@ INVITE_NO_MAIL=1 npm start       # run without Mail, e.g. on Linux; open http://
 | `src/actions.js` | Send, update and cancel: shared by the Send button and automatic mode |
 | `src/meeting.js` | Turns a reading into the meeting fields shown and sent |
 | `src/whatsapp.js` | Reads WhatsApp's Mac chat file (read-only copy): chat names, group members, new messages from watched chats, downloaded documents |
+| `src/auto.js` (look back) | `run({ lookback: { days, includePast } })`: past days again, everything waits; `handled.json` keeps what you dealt with |
 | `src/auto.js` (replies) | `replyIntent` (new time / postponed / cancelled), `findTarget` (which invite a reply is about) |
 | `src/watch.js` | Who's watched: the watched list you approve; suggestions (shared groups and their members); links; new suggestions |
 | `src/auto.js` | Automatic mode: schedule, sure / unsure / ignore rules, trial, Needs your OK, Activity |

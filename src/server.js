@@ -90,7 +90,12 @@ function createApp() {
   // ---------- automatic mode (v2.0) ----------
   app.get('/api/auto', wrap((req, res) => ok(res, auto.status())));
   app.put('/api/auto', wrap((req, res) => ok(res, auto.configure(req.body || {}))));
-  app.post('/api/auto/run', wrap(async (req, res) => ok(res, { result: await auto.run({ why: 'run now' }), status: auto.status() })));
+  // Check now; or look back: body { days, includePast } reads the last days again (everything found waits for your OK)
+  app.post('/api/auto/run', wrap(async (req, res) => {
+    const b = req.body || {};
+    const lookback = b.days != null ? { days: b.days, includePast: b.includePast } : null;
+    ok(res, { result: await auto.run({ why: 'run now', lookback }), status: auto.status() });
+  }));
   // chat NAMES only, for choosing which chats to watch (no messages are read here)
   app.get('/api/wa/chats', wrap(async (req, res) => {
     try { ok(res, { ok: true, chats: await auto.whatsapp().listChats() }); } catch (e) { ok(res, { ok: false, code: e.code || 'error', message: e.message }); }

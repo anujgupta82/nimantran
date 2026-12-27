@@ -24,6 +24,7 @@ const { buildInvite } = require('./invite');
 const { sendMeeting, cancelMeeting } = require('./actions');
 const { createWhatsApp } = require('./whatsapp');
 
+const LOOKBACK_MAX = 30;   // days a look-back can reach
 const SETTLE_MIN = 5;          // wait this long after a message arrives
 const BURST_MIN = 2;           // messages this close together belong together (a PDF + its agenda)
 const KEEP_DAYS = 30;          // Activity kept this long
@@ -56,11 +57,26 @@ const saveWatch = (chats) => watch.setManual(chats);   // v2.0 API: chats added 
 // ---------- needs your OK ----------
 const pendingList = () => readJson('pending.json', []);
 const savePending = (l) => writeJson('pending.json', l);
+// messages already dealt with (sent, cancelled, postponed or ignored by you), so looking back never brings them again.
+// data/handled.json: { messageKey: iso }, kept 60 days. Invites sent on their own are in sentlog's sources too.
+const HANDLED_DAYS = 60;
+function handledMap() { return readJson('handled.json', {}); }
+function markHandled(keys) {
+  const all = handledMap();
+  const now = new Date().toISOString();
+  for (const k of [].concat(keys || []).flatMap((x) => String(x).split('|')).filter(Boolean)) all[k] = now;
+  const since = Date.now() - HANDLED_DAYS * 864e5;
+  for (const k of Object.keys(all)) if (Date.parse(all[k]) < since) delete all[k];
+  writeJson('handled.json', all);
+}
+const isHandled = (key, map = handledMap()) => Boolean(map[key] || sentlog.uidForSource(key));
+
 function addPending(p) {
   const l = pendingList();
-  if (l.some((x) => x.key === p.key)) return;
+  if (l.some((x) => x.key === p.key)) return false;
   l.push({ id: 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), createdAt: new Date().toISOString(), ...p });
   savePending(l);
+  return true;
 }
 
 // ---------- activity (30 days) ----------
@@ -143,6 +159,12 @@ function classify(m, text, hasDoc) {
   return { verdict: 'sure', reason: 'Date, time and title are clear' };
 }
 
+// a meeting whose end has passed (IST); no date: not over
+function isOver(f, now = Date.now()) {
+  if (!f.date) return false;
+  return Date.parse(`${f.date}T${f.allDay || !f.end ? '23:59' : f.end}:00+05:30`) < now;
+}
+
 // ---------- replies to an invite: new time, postponed, cancelled (always wait for the user's OK) ----------
 const MOVE_RE = /\b(mov(?:e|ed|ing)|shift(?:ed|ing)?|postpone[ds]?|prepone[ds]?|re-?schedul\w*|chang(?:e|ed)|instead|now (?:at|on)|new (?:date|time)|revised|will be held|to be held|will now be|deferred)\b/i;
 const POSTPONE_RE = /\b(postpone[ds]?|deferred|defer|re-?schedul\w*|later|another (?:day|time|date)|some other (?:day|time|date)|next week|tbd|to be (?:decided|confirmed|announced|intimated)|on hold|not today|new (?:date|time) (?:will|shall) be)\b/i;
@@ -210,6 +232,7 @@ const choicesNow = () => sentlog.cancellable().slice(0, 40).map((x) => ({ uid: x
 
 /** A reply (or a message clearly about postponing a meeting) goes to "Needs your OK" with what to do. */
 function replyPending({ msg, chat, row, guessed, intent, quoted, ctx }) {
+  if (pendingList().some((x) => x.key === msg.key)) { ctx.already = (ctx.already || 0) + 1; return; }
   const cur = row ? currentOf(row) : null;
   let meeting = cur || { title: '', date: '', start: '', end: '' };
   let reason;
@@ -235,6 +258,9 @@ function handleReply(msg, chat, ctx) {
   const rt = msg.replyTo;
   const target = findTarget(rt);
   if (!target) return false;
+  if (ctx.lookback && isHandled(msg.key, ctx.handled)) { ctx.already++; return true; }
+  if (ctx.lookback && target.type === 'pending' && (target.p.replies || []).some((r) => r.key === msg.key)) { ctx.already++; return true; }
+  if (ctx.lookback && !ctx.lookback.includePast && target.type === 'sent' && Date.parse(target.row.end) < Date.now()) { ctx.past++; return true; }
   const intent = replyIntent(msg.text, new Date(msg.at));
   if (!intent) { ctx.ignored++; return true; } // "Noted", "Will attend": nothing changes
   const quoted = { text: rt.text || rt.docName || '', sender: rt.sender, at: rt.at };
@@ -286,6 +312,8 @@ function sameActive(m) {
 
 async function handle(job, chat, ctx) {
   const first = job.msgs[0];
+  // looking back: messages already dealt with stay dealt with
+  if (ctx.lookback && job.msgs.every((x) => isHandled(x.key, ctx.handled))) { ctx.already++; return; }
   const ref = new Date(job.msgs[job.msgs.length - 1].at);
   const p = parse(job.parseText, { ref, receivedSetByUser: true, allowAllDay: job.allowAllDay });
   const m = meetingFromParse(p, job);
@@ -305,10 +333,12 @@ async function handle(job, chat, ctx) {
   const fields = { title: m.title || '', date: m.date || '', start: m.start || '', end: m.end || '', allDay: Boolean(m.allDay), venue: m.venue || '',
     link: m.link || '', participants: m.participants || '', description: m.description || '', endAuto: !m.endGiven, dateKind: m.dateKind };
   if (c.verdict === 'ignore') { ctx.ignored++; return; }
+  if (ctx.lookback && !ctx.lookback.includePast && isOver(fields)) { ctx.past++; return; }
 
   // the same meeting already on calendars (a forward, a repeat): nothing to do
   if (!m.cancel && m.status === 'ok' && m.start) {
     const same = sameActive(m);
+    if (same && ctx.lookback) { ctx.skipped++; return; }      // looking back: counted, not listed one by one
     if (same) { ctx.skipped++; note('skipped', { title: m.title, when: same.when, chat: chat.name, sender: info.sender, detail: 'Already in your calendar' }); return; }
   }
 
@@ -316,12 +346,13 @@ async function handle(job, chat, ctx) {
   const from = store.get().settings.sendFrom;
   let reason = c.reason;
   let verdict = c.verdict;
+  if (verdict === 'sure' && ctx.lookback) { verdict = 'unsure'; reason = `Found by looking back ${ctx.lookback.days} day${ctx.lookback.days === 1 ? '' : 's'}: ready to send, waiting for your OK`; }
   if (verdict === 'sure' && trial) { verdict = 'unsure'; reason = `Trial period (first ${ctx.state.trialDays} days): ready to send, waiting for your OK`; }
   if (verdict === 'sure' && !from) { verdict = 'unsure'; reason = 'Choose an account in "Send from" first'; }
   if (verdict === 'sure' && !m.cancel && !myIds().length) { verdict = 'unsure'; reason = 'Add your email IDs to "My IDs" first'; }
 
   if (verdict === 'unsure') {
-    addPending({ ...info, kind: m.cancel ? 'cancel' : 'invite', reason, trial: trial && c.verdict === 'sure', meeting: fields, cancelOf: m.cancelOf || null });
+    if (!addPending({ ...info, kind: m.cancel ? 'cancel' : 'invite', reason, trial: trial && c.verdict === 'sure', meeting: fields, cancelOf: m.cancelOf || null, lookback: Boolean(ctx.lookback) })) { ctx.already++; return; }
     ctx.waiting++;
     note('waiting', { title: m.cancel ? (m.cancelOf ? m.cancelOf.title : m.title) : m.title, chat: chat.name, sender: info.sender, detail: reason });
     return;
@@ -329,6 +360,7 @@ async function handle(job, chat, ctx) {
   try {
     if (m.cancel) {
       const r = await cancelMeeting({ uid: m.cancelOf.uid, from });
+      markHandled(info.key);
       ctx.done++;
       note('cancelled', { title: r.title, when: r.when, chat: chat.name, sender: info.sender, detail: r.message });
       return;
@@ -347,11 +379,22 @@ async function handle(job, chat, ctx) {
   }
 }
 
-async function run({ now = new Date(), why = 'scheduled' } = {}) {
+/**
+ * One check of the watched chats. lookback: { days, includePast } reads the last `days` days again (1–30): everything
+ * found waits for your OK; what you already dealt with, and what is already in your calendar, is left out; meetings
+ * already over are left out unless includePast.
+ */
+async function run({ now = new Date(), why = 'scheduled', lookback = null } = {}) {
   if (running) return running;
+  if (lookback) {
+    const days = Math.round(Number(lookback.days));
+    if (!(days >= 1 && days <= LOOKBACK_MAX)) throw new Error(`Choose between 1 and ${LOOKBACK_MAX} days.`);
+    lookback = { days, includePast: Boolean(lookback.includePast) };
+    why = `look back ${days} day${days === 1 ? '' : 's'}`;
+  }
   running = (async () => {
     const s = state();
-    const ctx = { state: s, done: 0, waiting: 0, skipped: 0, ignored: 0 };
+    const ctx = { state: s, done: 0, waiting: 0, skipped: 0, ignored: 0, already: 0, past: 0, lookback, handled: lookback ? handledMap() : null };
     try {
       if (watch.isEmpty()) throw new Error('No chats are being watched. Choose them in "Who\'s watched".');
       // only the watched list (chats you approved) is read; suggestions are only noted
@@ -359,7 +402,8 @@ async function run({ now = new Date(), why = 'scheduled' } = {}) {
       const changes = watch.remember(list);
       if (changes.newSuggestions.length) note('suggested', { title: `${changes.newSuggestions.length} new suggestion${changes.newSuggestions.length === 1 ? '' : 's'} to watch`, detail: changes.newSuggestions.slice(0, 8).map((x) => x.name).join(' · ') + (changes.newSuggestions.length > 8 ? ' …' : '') + '. Not watched until you add them in Who\'s watched → Suggested.' });
       const chats = list.read.map((c) => ({ ...c, addedAt: changes.firstSeen[c.jid] }));
-      const startOf = (w) => s.seen[w.jid] || [s.startedAt, w.addedAt].filter(Boolean).sort().pop() || now.toISOString();
+      const lookFrom = lookback ? new Date(now.getTime() - lookback.days * 864e5).toISOString() : null;
+      const startOf = (w) => lookFrom || s.seen[w.jid] || [s.startedAt, w.addedAt].filter(Boolean).sort().pop() || now.toISOString();
       const since = new Date(chats.map(startOf).sort()[0] || now.toISOString());
       const all = chats.length ? await whatsapp().messages(chats.map((w) => w.jid), since) : [];
       const cutoff = now.getTime() - SETTLE_MIN * 60000;
@@ -372,15 +416,21 @@ async function run({ now = new Date(), why = 'scheduled' } = {}) {
         // replies to an invite (sent or waiting) are handled on their own; the rest as before
         const rest = msgs.filter((x) => !(x.replyTo && x.text && x.text.trim() && handleReply(x, w, ctx)));
         if (rest.length) for (const job of await messagesToJobs(rest)) await handle(job, w, ctx);
-        s.seen[w.jid] = msgs[msgs.length - 1].at;
+        const last = msgs[msgs.length - 1].at;
+        if (!s.seen[w.jid] || Date.parse(last) > Date.parse(s.seen[w.jid])) s.seen[w.jid] = last;
       }
       s.lastError = null;
     } catch (e) {
       s.lastError = e.message;
       note('error', { title: '', detail: e.message });
     }
+    if (lookback && !s.lastError) {
+      const bits = [`${ctx.waiting} now waiting for your OK`, ctx.skipped && `${ctx.skipped} already in your calendar`, ctx.already && `${ctx.already} dealt with or waiting already`,
+        ctx.past && `${ctx.past} already over (left out)`].filter(Boolean);
+      note('lookback', { title: `Looked back ${lookback.days} day${lookback.days === 1 ? '' : 's'}`, detail: bits.join(' · ') });
+    }
     s.lastRun = now.toISOString();
-    s.lastResult = { why, done: ctx.done, waiting: ctx.waiting, skipped: ctx.skipped, ignored: ctx.ignored, error: s.lastError };
+    s.lastResult = { why, done: ctx.done, waiting: ctx.waiting, skipped: ctx.skipped, ignored: ctx.ignored, already: ctx.already, past: ctx.past, lookback: lookback ? lookback.days : null, error: s.lastError };
     saveState(s);
     store.log(`Automatic run (${why}): ${ctx.done} done, ${ctx.waiting} waiting, ${ctx.skipped} skipped${s.lastError ? ', error: ' + s.lastError : ''}`);
     return s.lastResult;
@@ -427,6 +477,7 @@ async function decideReply(p, { action, meeting, target }) {
   const done = (type, r, detail) => {
     savePending(pendingList().filter((x) => x.id !== p.id));
     sentlog.linkSources(p.key, r.uid || row.uid);
+    markHandled(p.key);
     note(type, { title: r.title || row.title, when: r.when, chat: p.chat, sender: p.sender, detail: detail + ' (with your OK)' });
     return { done: true, ...r };
   };
@@ -452,6 +503,7 @@ async function decide(id, { action, meeting, updateChoice, target } = {}) {
   if (!p) throw new Error('That item is no longer waiting');
   if (action === 'ignore') {
     savePending(l.filter((x) => x !== p));
+    markHandled(p.key);
     note('ignored', { title: p.meeting.title, chat: p.chat, sender: p.sender, detail: 'Ignored by you' });
     return { done: true };
   }
@@ -461,6 +513,7 @@ async function decide(id, { action, meeting, updateChoice, target } = {}) {
     if (!p.cancelOf) throw new Error('No matching invite to cancel');
     const r = await cancelMeeting({ uid: p.cancelOf.uid, from });
     savePending(pendingList().filter((x) => x.id !== id));
+    markHandled(p.key);
     note('cancelled', { title: r.title, when: r.when, chat: p.chat, sender: p.sender, detail: r.message + ' (with your OK)' });
     return { done: true, ...r };
   }
@@ -483,5 +536,5 @@ function startScheduler() {
   setTimeout(tick, 5000).unref?.();
 }
 
-module.exports = { run, status, configure, decide, classify, replyIntent, findTarget, isDue, latestDue, nextRun, cleanSchedule, startScheduler, setWhatsApp, whatsapp,
+module.exports = { run, status, configure, decide, classify, replyIntent, findTarget, LOOKBACK_MAX, isDue, latestDue, nextRun, cleanSchedule, startScheduler, setWhatsApp, whatsapp,
   saveWatch, watch, pendingList, activity, DEFAULT_SCHEDULE, SETTLE_MIN };

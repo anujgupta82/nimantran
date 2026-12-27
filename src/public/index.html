@@ -110,6 +110,10 @@
   .autobar { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
   .switch { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; font-size: 15px; cursor: pointer; }
   .switch input { width: 18px; height: 18px; }
+  .autoswitch { display: flex; flex-direction: column; gap: 4px; }
+  .onoff { margin-left: 26px; font-weight: 700; font-size: 13px; letter-spacing: .5px; }
+  .onoff.on { color: var(--green); }
+  .onoff.off { color: var(--red); }
   .autostat { flex: 1; color: var(--muted); font-size: 13px; min-width: 260px; line-height: 1.6; }
   .autostat b { color: var(--text); font-weight: 600; }
   .badge { display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: 10px; background: var(--blue-light); color: var(--blue-dark); }
@@ -144,6 +148,9 @@
 .wait .quote { border-left: 3px solid #26a69a; background: #f1f8f7; padding: 6px 10px; margin: 6px 0; border-radius: 4px; white-space: pre-wrap; font-size: 13px; }
 .wait .replies { background: #fff8e1; padding: 6px 10px; margin: 6px 0; border-radius: 4px; font-size: 13px; }
 .badge.postponed { background: #ede7f6; color: #4527a0; }
+.lookback { margin-top: 10px; padding: 10px 12px; background: var(--blue-light); border-radius: 8px; font-size: 14px; }
+.lookback .qd { min-width: 38px; padding: 4px 8px; }
+.lookback .qd.on { background: var(--blue); color: #fff; }
 </style>
 </head>
 <body>
@@ -163,9 +170,26 @@
 <div class="auto">
   <div class="card">
     <div class="autobar">
-      <label class="switch"><input type="checkbox" id="autoOn"> Automatic mode</label>
+      <div class="autoswitch">
+        <label class="switch"><input type="checkbox" id="autoOn"> Automatic mode</label>
+        <div class="onoff" id="autoOnOff"></div>
+      </div>
       <div class="autostat" id="autoStat">Loading…</div>
-      <button class="light" id="runNow">Check now</button>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        <button class="light" id="runNow">Check now</button>
+        <button class="light" id="lookBtn">Look back…</button>
+      </div>
+    </div>
+    <div class="lookback hidden" id="lookPane">
+      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px">
+        <b>Look back:</b> read the last
+        <button class="light qd" data-days="3">3</button><button class="light qd" data-days="5">5</button><button class="light qd" data-days="7">7</button>
+        <input type="number" id="lookDays" min="1" max="30" value="3" style="width:70px"> days of your watched chats
+        <label class="check" style="margin:0"><input type="checkbox" id="lookPast"> Include meetings already over</label>
+        <button id="lookGo">Look back now</button>
+        <button class="light" id="lookClose">Close</button>
+      </div>
+      <p class="muted" style="margin:6px 0 0">Everything found waits in <b>Needs your OK</b>, even clear invites. Meetings already in your calendar, and messages you already sent, cancelled or ignored, are left out. Only the chats in <b>Who's watched</b> are read. Up to 30 days.</p>
     </div>
     <div class="status" id="autoMsg"></div>
     <div class="tabs" role="tablist">
@@ -770,7 +794,7 @@ function renderSettingsTab() {
 // ==================== automatic mode (v2.0) ====================
 let autoTab = 'waiting';
 let autoSt = null;
-const TYPE_LABEL = { postponed: 'Postponed', suggested: 'Suggestions', watching: 'Who\'s watched', sent: 'Sent', updated: 'Updated', cancelled: 'Cancelled', waiting: 'Needs your OK', skipped: 'Skipped', ignored: 'Ignored', error: 'Problem' };
+const TYPE_LABEL = { lookback: 'Looked back', postponed: 'Postponed', suggested: 'Suggestions', watching: 'Who\'s watched', sent: 'Sent', updated: 'Updated', cancelled: 'Cancelled', waiting: 'Needs your OK', skipped: 'Skipped', ignored: 'Ignored', error: 'Problem' };
 function fmtTime(iso) {
   if (!iso) return '';
   const d = new Date(iso);
@@ -788,17 +812,19 @@ async function autoLoad() {
   try { autoSt = await api('GET', '/api/auto'); } catch (e) { $('autoStat').textContent = e.message; return; }
   const st = autoSt;
   $('autoOn').checked = st.enabled;
+  $('autoOnOff').className = 'onoff ' + (st.enabled ? 'on' : 'off');
+  $('autoOnOff').textContent = st.enabled ? '● ON' : '● OFF';
   const parts = [];
   if (!st.enabled) {
-    parts.push(st.hasRules ? '<b>Off.</b> Switch it on to start checking the chats in <b>Who\'s watched</b>.' : '<b>Off.</b> First choose who to watch in <b>Who\'s watched</b>, then switch it on.');
+    parts.push(st.hasRules ? 'Switch it on to start checking the chats in <b>Who\'s watched</b>.' : 'First choose who to watch in <b>Who\'s watched</b>, then switch it on.');
   } else {
     const wc = st.watchCounts;
     // one fact per line: watching / next check / last check / what the last check did
-    parts.push(wc ? `<b>On</b> · Watching ${wc.groups} group${wc.groups === 1 ? '' : 's'} and ${wc.people} ${wc.people === 1 ? 'person' : 'people'}` : '<b>On</b>');
+    parts.push(wc ? `Watching ${wc.groups} group${wc.groups === 1 ? '' : 's'} and ${wc.people} ${wc.people === 1 ? 'person' : 'people'}` : 'Watching your chosen chats');
     if (st.nextRun) parts.push(`Next check: <b>${fmtTime(st.nextRun)}</b>`);
     if (st.lastRun && st.lastResult) {
       const r = st.lastResult;
-      parts.push(`Last check: ${fmtTime(st.lastRun)}`);
+      parts.push(`Last check: ${fmtTime(st.lastRun)}${r.lookback ? ` (looked back ${r.lookback} day${r.lookback === 1 ? '' : 's'})` : ''}`);
       parts.push(`Result: ${r.done} done, ${r.waiting} need your OK${r.skipped ? `, ${r.skipped} already in calendar` : ''}`);
     }
   }
@@ -820,6 +846,29 @@ $('autoOn').addEventListener('change', async () => {
   await autoLoad();
   if (on) status('autoMsg', 'good', 'Automatic mode is on. For the first 3 days every invite it finds waits here for your OK.');
 });
+// ----- Look back: read the last few days again; everything found waits for your OK -----
+const setDays = (n) => { $('lookDays').value = n; document.querySelectorAll('#lookPane .qd').forEach((b) => b.classList.toggle('on', Number(b.dataset.days) === Number(n))); };
+$('lookBtn').addEventListener('click', () => { $('lookPane').classList.toggle('hidden'); setDays($('lookDays').value); });
+$('lookClose').addEventListener('click', () => $('lookPane').classList.add('hidden'));
+document.querySelectorAll('#lookPane .qd').forEach((b) => b.addEventListener('click', () => setDays(b.dataset.days)));
+$('lookDays').addEventListener('input', () => setDays($('lookDays').value));
+$('lookGo').addEventListener('click', async () => {
+  const days = Number($('lookDays').value);
+  if (!(days >= 1 && days <= 30)) { status('autoMsg', 'bad', 'Choose between 1 and 30 days.'); return; }
+  $('lookGo').disabled = true; status('autoMsg', 'info', `Reading the last ${days} day${days === 1 ? '' : 's'} of your watched chats…`);
+  try {
+    const r = (await api('POST', '/api/auto/run', { days, includePast: $('lookPast').checked })).result;
+    await autoLoad();
+    if (!r.error) {
+      const bits = [`${r.waiting} now waiting for your OK`, r.skipped && `${r.skipped} already in your calendar`, r.already && `${r.already} dealt with or waiting already`, r.past && `${r.past} already over (left out)`].filter(Boolean);
+      status('autoMsg', 'good', `Looked back ${days} day${days === 1 ? '' : 's'}: ${bits.join(', ')}.`);
+      $('lookPane').classList.add('hidden');
+    }
+    showAutoTab(r.waiting ? 'waiting' : autoTab);
+  } catch (e) { status('autoMsg', 'bad', e.message); }
+  $('lookGo').disabled = false;
+});
+
 $('runNow').addEventListener('click', async () => {
   $('runNow').disabled = true; status('autoMsg', 'info', 'Checking your watched chats…');
   try {
