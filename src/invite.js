@@ -57,13 +57,13 @@ function buildInvite(m, to, settings = {}) {
   const ev = {
     uid: settings.update ? settings.update.uid : `${key}@nimantran`,
     sequence: settings.update ? settings.update.seq : 0,
-    title, start, end, allDay: Boolean(m.allDay), postponed,
+    title, start, end, allDay: Boolean(m.allDay), postponed, tentative: Boolean(m.tentative) && !postponed,
     location: venue || link || '',
     description: descParts.join('\n'),
   };
   const when = describeWhen(start, end, ev.allDay);
   const ics = buildICS(ev, { method: settings.cancel ? 'CANCEL' : 'REQUEST', organizer: organiser, attendees: to });
-  const subject = settings.cancel ? `Cancelled: ${bare} @ ${when}` : postponed ? `Postponed: ${bare} (was ${when})` : `${settings.update ? 'Updated' : 'Invitation'}: ${title} @ ${when}`;
+  const subject = settings.cancel ? `Cancelled: ${bare} @ ${when}` : postponed ? `Postponed: ${bare} (was ${when})` : m.tentative ? `Tentative: ${title} @ ${when}` : `${settings.update ? 'Updated' : 'Invitation'}: ${title} @ ${when}`;
   return { ev, ics, subject, when };
 }
 

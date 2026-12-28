@@ -20,6 +20,9 @@ fi
 # 2. Stop whatever runs now (this app or the older "Meeting Invite").
 bash "$SRC/scripts/uninstall-autostart.sh" >/dev/null 2>&1 || true
 pkill -f "$TARGET/src/index.js" 2>/dev/null || true
+# whatever still holds Nimantran's port (an older copy started some other way) is stopped too
+PIDS="$(lsof -ti tcp:3210 -sTCP:LISTEN 2>/dev/null || true)"
+if [ -n "$PIDS" ]; then kill $PIDS 2>/dev/null || true; sleep 1; fi
 
 # 3. Copy into ~/nimantran (your data folder is never overwritten).
 if [ "$SRC" != "$TARGET" ]; then
@@ -45,8 +48,26 @@ else
   echo "Some checks failed. Details: /tmp/nimantran-test.log  (please share it when asking for help)"
 fi
 bash scripts/install-autostart.sh
+NEW_VERSION="$(node -p "require('./package.json').version")"
+# 6. Is the new version the one running? (an older copy still running, or an older download unzipped, shows here)
+RUNNING=""
+for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
+  RUNNING="$(curl -s --max-time 2 http://127.0.0.1:3210/api/version 2>/dev/null | sed -n 's/.*"version":"\([^"]*\)".*/\1/p')"
+  [ -n "$RUNNING" ] && break
+  sleep 1
+done
 echo ""
-echo "Done. Nimantran version $(node -p "require('./package.json').version") is installed in $TARGET"
+if [ "$RUNNING" = "$NEW_VERSION" ]; then
+  echo "Done. Nimantran version $NEW_VERSION is installed in $TARGET and running."
+elif [ -n "$RUNNING" ]; then
+  echo "Installed version $NEW_VERSION, but version $RUNNING is still the one running."
+  echo "Quit Nimantran (right-click its Dock icon > Quit), then open it again from Applications."
+else
+  echo "Installed version $NEW_VERSION. It isn't answering yet: open the Nimantran app from Applications."
+fi
+echo "This download was version $NEW_VERSION. If you expected a newer one, your browser may have saved the new"
+echo "download as \"nimantran-mac (1).zip\" (or (2), (3)...): unzip that file instead."
+echo ""
 echo "Open it: click the Nimantran icon in the Dock, or go to http://localhost:3210"
 if [ "${MOVED:-0}" = "1" ]; then
   echo "Your saved email IDs and groups were copied from the older version."

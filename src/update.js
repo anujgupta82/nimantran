@@ -22,13 +22,29 @@ const clean = (s) => String(s || '').replace(/\s+/g, ' ').trim();
 const cut = (s) => clean(s).replace(/^[\s,;:.\-–—]+|[\s,;:.\-–—]+$/g, '');
 
 // "M/s Alpha Labs (11:00 AM)" → { name: 'M/s Alpha Labs', ... }; "M/s Delta Corp, 3:00 PM – 4:00 PM IST, Room 5" handled by goItem
-function stopItems(rest, received) {
-  return rest.split(/\s*(?:,|;|\band\b|&)\s*(?=[^)]*(?:\(|$))/i).map((part) => {
-    const p = clean(part);
+// where a postponed session goes: "… to 30 Dec, 4 PM", "… → 4:00 PM", "… now at 5 pm"
+const NEW_AT_RE = /\s(?:to|till|until|now(?:\s+(?:at|on))?|shifted\s+to|moved\s+to|rescheduled\s+to|→|->|=>)\s/i;
+function newWhen(text, received) {
+  const m = NEW_AT_RE.exec(` ${text} `);
+  if (!m) return { newDate: null, newStart: null, newEnd: null, newEndGiven: false };
+  const w = findWhen(` ${text} `.slice(m.index + m[0].length), received);
+  return { newDate: w.date, newDateKind: w.dateKind, newStart: w.start, newEnd: w.end, newEndGiven: w.endGiven };
+}
+// "M/s Alpha Labs (11:00 AM), M/s Beta Systems (12:15 PM) to 30 Dec, 4 PM and M/s Gamma Tech (1:45 PM)": one item each. A comma
+// followed by a time or a date ("30 Dec, 4 PM") stays inside its item.
+function stopItems(rest, received, lineNew = null) {
+  return rest.split(/\s*(?:,|;|\band\b|&)\s*(?=[^)]*(?:\(|$))(?!\s*\d)/i).map((part) => {
+    let p = clean(part);
     if (!p) return null;
-    const w = findWhen(p, received);
-    const name = cut(p.replace(/\(.*?\)/g, ' ').replace(TIME_RE, ' ').replace(/\b(?:IST|onwards)\b/gi, ' ').replace(/(\d)\s*hrs?\b/gi, '$1').replace(/[–—-]\s*$/, ''));
-    return name ? { name, start: w.start, end: w.end, endGiven: w.endGiven } : null;
+    // "(11:00 AM → 4:00 PM)": an arrow inside the brackets gives the new time
+    p = p.replace(/\(([^)]*?)\s*(?:→|->|=>)\s*([^)]*)\)/, '($1) → $2');
+    const nw = newWhen(p.replace(/\(.*?\)/g, ' '), received);
+    const oldText = NEW_AT_RE.test(` ${p.replace(/\(.*?\)/g, ' ')} `) ? (/\((.*?)\)/.exec(p) || [])[1] || p.split(NEW_AT_RE)[0] : p;
+    const w = findWhen(oldText, received);
+    const bare = p.replace(/\(.*?\)/g, ' ').split(NEW_AT_RE)[0];
+    const name = cut(bare.replace(new RegExp(TIME_RE.source, 'gi'), ' ').replace(/\b(?:IST|onwards)\b/gi, ' ').replace(/(\d)\s*hrs?\b/gi, '$1').replace(/[–—-]\s*$/, ''));
+    const n = nw.newDate || nw.newStart ? nw : (lineNew || nw);
+    return name ? { name, start: w.start, end: w.end, endGiven: w.endGiven, ...n } : null;
   }).filter(Boolean);
 }
 
@@ -96,7 +112,12 @@ function readUpdate(text, received = new Date()) {
       const it = goItem(body.replace(GO_EMOJI, '').replace(GO_MARK, ''), received);
       if (it.name || it.start) out.goAhead.push({ ...it, title: titleFor(it.name || 'session') });
     } else {
-      for (const it of stopItems(body.replace(STOP_EMOJI, '').replace(STOP_MARK, ''), received)) out[x.kind].push({ ...it, title: titleFor(it.name) });
+      // "Postponed to 2 January 2027: M/s A (11:00 AM), M/s B (12:15 PM)" — a new date or time for the whole line
+      let rest = body.replace(STOP_EMOJI, '').replace(STOP_MARK, '');
+      let lineNew = null;
+      const head = /^(?:to|till|until)\s+([^:]{3,60}):\s*([\s\S]*)$/i.exec(rest);
+      if (head) { const w = findWhen(head[1], received); if (w.date || w.start) lineNew = { newDate: w.date, newDateKind: w.dateKind, newStart: w.start, newEnd: w.end, newEndGiven: w.endGiven }; rest = head[2]; }
+      for (const it of stopItems(rest, received, lineNew)) out[x.kind].push({ ...it, title: titleFor(it.name) });
     }
   }
   return out.goAhead.length + out.postponed.length + out.cancelled.length ? out : null;

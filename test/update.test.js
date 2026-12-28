@@ -75,7 +75,7 @@ test('A schedule update: the session going ahead is sent; postponed ones already
   wa.message({ jid: G, member: PA, at: at(30), text: UPDATE });
   const r = await auto.run({ now: new Date(at(50)) });
   // Delta Corp goes out on its own
-  assert.equal(r.done, 1);
+  assert.equal(r.done, 1, JSON.stringify([r, auto.pendingList().map((p) => p.reason), auto.activity().slice(-3)]));
   assert.match(calls[1].ics, /SUMMARY:Technical presentation: M\/s Delta Corp – RFQ 9 – Example AI Services/);
   assert.match(calls[1].ics, /DTSTART:20991230T093000Z/);
   assert.match(calls[1].ics, /LOCATION:Example 4th Floor Conference Room\\, Example Bhawan/);
@@ -114,4 +114,50 @@ test('A message too new to read: looked at again by itself once it is 5 minutes 
   assert.equal(r.held, 0);
   assert.equal(r.done, 1);
   assert.equal(auto.followUpDue(new Date(t0 + 7 * 60000)), false);
+});
+
+test('Postponed to a new date or time: a tentative invite there; no new time: nothing', { skip: !hasSqlite && 'sqlite3 not installed' }, async () => {
+  const calls = [];
+  senders.setSender(createMacMail({ run: async (script, args) => { if (script === SEND_SCRIPT) calls.push(fs.readFileSync(args[2], 'utf8').replace(/\r\n /g, '')); return script === LIST_SCRIPT ? 'Gmail\tme@example.com\tTest User\n' : 'ok'; }, outbox: path.join(store.DATA, 'outbox') }));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fake-wa-tentative-'));
+  const G = '120363000000000083@g.us';
+  const PA = { jid: '100000000000083@lid', name: 'Office PA' };
+  const wa = createFakeWhatsApp(dir).chat(G, 'Example vendor group');
+  auto.setWhatsApp(createWhatsApp({ dir, snapshotDir: path.join(dir, 'snap') }));
+  auto.saveWatch([{ jid: G, name: 'Example vendor group', type: 'group' }]);
+  const t0 = Date.now() + 3 * 864e5;
+  const at = (min) => t0 + min * 60000;
+  // Hotel Labs was sent earlier (11:00, Room 9)
+  wa.message({ jid: G, member: PA, at: at(1), text: 'Technical presentation: M/s Hotel Labs – RFQ 7\n29 December 2099\n11:00 am – 12:00 pm\nVenue: Room 9' });
+  await auto.run({ now: new Date(at(20)) });
+  const sentBefore = calls.length;
+  const hotelUid = /UID:(\S+)/.exec(calls[sentBefore - 1])[1];
+  wa.message({ jid: G, member: PA, at: at(30), text: [
+    "Update on today's (29-12-2099) technical presentations for RFQ 7 – Example Services:",
+    '',
+    '❌ Postponed: M/s Echo Labs (11:00 AM) to 31 Dec 2099, 4 PM, M/s Foxtrot (12:15 PM) to 5:30 PM, M/s Hotel Labs (11:00 AM → 6:00 PM) and M/s Golf Tech (1:45 PM)',
+    '',
+    '✅ Will go ahead: M/s India Corp, 3:00 PM – 4:00 PM IST, Room 5.',
+  ].join('\n') });
+  const r = await auto.run({ now: new Date(at(50)) });
+  const fresh = calls.slice(sentBefore);
+  const by = (name) => fresh.find((c) => c.includes(`M/s ${name}`));
+  // Echo: new date and time, tentative, keeps its reminder
+  assert.match(by('Echo Labs'), /DTSTART:20991231T103000Z/);
+  assert.match(by('Echo Labs'), /STATUS:TENTATIVE/);
+  assert.match(by('Echo Labs'), /VALARM/);
+  // Foxtrot: new time only, same day, an hour long
+  assert.match(by('Foxtrot'), /DTSTART:20991229T120000Z/);
+  assert.match(by('Foxtrot'), /DTEND:20991229T130000Z/);
+  assert.match(by('Foxtrot'), /STATUS:TENTATIVE/);
+  // Hotel Labs: sent before, so that same invite moves to 18:00 (tentative), keeping its venue
+  assert.match(by('Hotel Labs'), new RegExp(`UID:${hotelUid}`));
+  assert.match(by('Hotel Labs'), /DTSTART:20991229T123000Z/);
+  assert.match(by('Hotel Labs'), /LOCATION:Room 9/);
+  assert.match(by('Hotel Labs'), /STATUS:TENTATIVE/);
+  // India Corp goes ahead as normal; Golf Tech (no new time, not in your calendar): nothing
+  assert.match(by('India Corp'), /STATUS:CONFIRMED/);
+  assert.equal(by('Golf Tech'), undefined);
+  assert.equal(fresh.length, 4);
+  assert.equal(r.waiting, 0);
 });

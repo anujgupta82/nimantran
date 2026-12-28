@@ -264,6 +264,10 @@ table.act th { font-size: 12px; color: var(--muted); font-weight: 600; }
 .panel .tabs button.on { border-bottom-color: var(--coral); color: var(--text); }
 .content .tabpane { border: 0; padding: 0; border-radius: 0; background: none; }
 .side .warnline { display: block; color: #ffb4a8; font-weight: 600; margin: 4px 0; line-height: 1.45; }
+.fbform { margin-top: 14px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--grey); }
+.fbform input[type=text] { width: 100%; }
+a.btnlink { display: inline-block; padding: 7px 14px; border-radius: 6px; box-shadow: inset 0 0 0 1px #cfcbcb; color: var(--text); text-decoration: none; font-size: 13px; font-weight: 500; background: #fff; }
+a.btnlink:hover { background: var(--grey); }
 </style>
 </head>
 <body>
@@ -292,6 +296,7 @@ table.act th { font-size: 12px; color: var(--muted); font-weight: 600; }
     <div class="navsep">Set up</div>
     <button onclick="openPanel('ids')"><span class="ic">@</span><span class="lbl">Email IDs &amp; groups</span></button>
     <button onclick="openPanel('settings')"><span class="ic">⚙</span><span class="lbl">Settings</span></button>
+    <button data-atab="feedback"><span class="ic">✉</span><span class="lbl">Feedback</span></button>
   </nav>
   <div class="sidefoot"><span class="pill" id="senderPill">Sending: …</span></div>
 </aside>
@@ -325,6 +330,7 @@ table.act th { font-size: 12px; color: var(--muted); font-weight: 600; }
     <div class="tabpane hidden" id="atab-activity"></div>
     <div class="tabpane hidden" id="atab-watch"></div>
     <div class="tabpane hidden" id="atab-schedule"></div>
+    <div class="tabpane hidden" id="atab-feedback"></div>
   </div>
 <div class="view hidden" id="pasteView">
 <details class="manual" id="manualPane" open>
@@ -930,6 +936,7 @@ const VIEW_TEXT = {
   activity: ['Activity', 'Everything Nimantran did, and how each item that waited for you ended. Kept for 30 days.'],
   watch: ['Who\'s watched', 'Only these chats are read. Suggestions help you choose who to add.'],
   schedule: ['Schedule', 'When Nimantran checks your watched chats.'],
+  feedback: ['Feedback', 'What you marked "not an invite", and invites Nimantran missed. Kept on this Mac; download it to share with whoever maintains Nimantran.'],
   paste: ['Paste an invite', 'Paste a meeting message or drop a PDF or Word file, check the details, and send.'],
 };
 function setView(v) {
@@ -949,8 +956,8 @@ function showAutoTab(t) {
   autoTab = t;
   setView(t);
   document.querySelectorAll('[data-atab]').forEach((b) => b.classList.toggle('on', b.dataset.atab === t));
-  ['waiting', 'activity', 'watch', 'schedule'].forEach((x) => $('atab-' + x).classList.toggle('hidden', x !== t));
-  ({ waiting: renderWaiting, activity: renderActivity, watch: renderWatch, schedule: renderSchedule })[t]();
+  ['waiting', 'activity', 'watch', 'schedule', 'feedback'].forEach((x) => $('atab-' + x).classList.toggle('hidden', x !== t));
+  ({ waiting: renderWaiting, activity: renderActivity, watch: renderWatch, schedule: renderSchedule, feedback: renderFeedback })[t]();
 }
 document.querySelectorAll('[data-atab]').forEach((b) => b.addEventListener('click', () => showAutoTab(b.dataset.atab)));
 
@@ -1110,7 +1117,7 @@ function waitCard(p) {
   if (p.kind === 'cancel') {
     const c = p.cancelOf || {};
     btns.append(el('button', { class: 'danger', onclick: () => decideWait(p, box, msg, {}) }, `Cancel "${c.title || m.title}"${c.when ? ' (' + c.when + ')' : ''}`),
-      el('button', { class: 'light', onclick: () => ignoreWait(p, box) }, 'Ignore'));
+      el('button', { class: 'light', onclick: () => ignoreWait(p, box) }, 'Ignore'), notInviteBtn(p, box));
     box.append(head, why, orig, btns, msg);
     return box;
   }
@@ -1120,7 +1127,7 @@ function waitCard(p) {
     el('div', { class: 'grid2' }, f('Venue', inp('venue')), f('Online meeting link', inp('link'))),
     el('div', { class: 'grid2' }, f('Participants', inp('participants')), f('Description', desc)));
   btns.append(el('button', { onclick: () => decideWait(p, box, msg, collect(box)) }, 'Send'),
-    el('button', { class: 'light', onclick: () => ignoreWait(p, box) }, 'Ignore'),
+    el('button', { class: 'light', onclick: () => ignoreWait(p, box) }, 'Ignore'), notInviteBtn(p, box),
     el('span', { class: 'muted', style: 'align-self:center' }, `Goes to My IDs from ${(autoSt && autoSt.sendFrom) || 'the "Send from" account'}`));
   const replies = (p.replies || []).length ? el('div', { class: 'replies' }, el('b', {}, 'Replies since: '),
     ...p.replies.map((r) => el('div', {}, `${r.sender} · ${fmtTime(r.at)}: `, el('i', {}, r.text), ' ', el('span', { class: 'badge waiting' }, INTENT_TEXT[r.intent] || '')))) : '';
@@ -1154,7 +1161,7 @@ function replyCard(p, { head, why, btns, msg, box, inp, f }) {
     btns.append(el('button', { class: 'danger', onclick: () => go('cancel') }, 'Cancel the invite'),
       el('button', { class: 'light', onclick: () => go('postpone') }, 'Mark as postponed instead'));
   }
-  btns.append(el('button', { class: 'light', onclick: () => ignoreWait(p, box) }, 'Keep it as it is'),
+  btns.append(el('button', { class: 'light', onclick: () => ignoreWait(p, box) }, 'Keep it as it is'), notInviteBtn(p, box),
     el('span', { class: 'muted', style: 'align-self:center' }, 'Goes to the same people as the invite'));
   const help = p.intent === 'cancel' ? '' : el('p', { class: 'muted', style: 'margin:4px 0 0' },
     'Mark as postponed: the meeting stays at its old time, titled "POSTPONED: …", shown as free time, with no reminder. When a new time comes, the same invite moves.');
@@ -1188,6 +1195,39 @@ async function decideWait(p, box, msg, meeting, updateChoice) {
     await autoLoad(); renderWaiting();
   } catch (e) { msg.className = 'status bad'; msg.textContent = e.message; }
 }
+// ----- feedback: "this should not have been picked up" -----
+const NOT_INVITE_REASONS = ['An announcement or circular', 'Chat or a reply', 'A deadline or task', 'Something else'];
+function notInviteBtn(p, box) {
+  return el('button', { class: 'light fbbtn', title: 'This should not have been picked up: tell Nimantran', onclick: () => notInviteForm(p, box) }, '👎 Not an invite');
+}
+function notInviteForm(p, box) {
+  if (box.querySelector('.fbform')) return;
+  let reason = '';
+  const chips = el('div', { class: 'afilter', style: 'margin:6px 0' }, ...NOT_INVITE_REASONS.map((r) => {
+    const b = el('button', { onclick: () => { reason = reason === r ? '' : r; chips.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x.textContent === reason)); } }, r);
+    return b;
+  }));
+  const note = el('input', { type: 'text', placeholder: 'Anything to add? (optional)' });
+  const suppress = el('input', { type: 'checkbox' }); suppress.checked = true;
+  const msg = el('div', { class: 'status' });
+  const form = el('div', { class: 'fbform' },
+    el('b', {}, 'Not an invite: why? '), el('span', { class: 'muted' }, '(optional)'), chips, note,
+    el('label', { class: 'check', style: 'margin:8px 0' }, suppress, " Don't ask about messages like this again"),
+    el('div', { class: 'btns' },
+      el('button', { onclick: async () => {
+        try {
+          const r = await api('POST', '/api/pending/' + p.id, { action: 'notInvite', reason, note: note.value, suppress: suppress.checked });
+          if (!r.done) throw new Error(r.message || 'Not saved');
+          msg.className = 'status good'; msg.textContent = 'Thanks. Saved in Feedback.';
+          setTimeout(async () => { await autoLoad(); renderWaiting(); }, 700);
+        } catch (e) { msg.className = 'status bad'; msg.textContent = e.message; }
+      } }, 'Save feedback'),
+      el('button', { class: 'light', onclick: () => form.remove() }, 'Back')),
+    el('p', { class: 'muted', style: 'margin:6px 0 0' }, 'It leaves Needs your OK and nothing is sent. Kept on this Mac only, in Feedback (where you can undo it).'), msg);
+  box.append(form);
+  form.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
 async function ignoreWait(p) {
   if (!confirm('Ignore this? Nothing will be sent. It stays in Activity for 30 days.')) return;
   await api('POST', '/api/pending/' + p.id, { action: 'ignore' });
@@ -1200,7 +1240,7 @@ let actFilter = 'all';
 const ACT_ICON = { sent: ['✓', '#3d8c63', '#e5f4ec'], updated: ['↻', '#2b55ad', '#eef3fd'], cancelled: ['✕', '#d1395a', '#fde8ec'], postponed: ['⏸', '#5b3fae', '#efe9fb'],
   waiting: ['●', '#c47a12', '#fdf1dc'], ignored: ['–', '#6d6e6f', '#f1f0ef'], skipped: ['=', '#6d6e6f', '#f1f0ef'], error: ['!', '#d1395a', '#fde8ec'],
   lookback: ['⟲', '#2b55ad', '#eef3fd'], suggested: ['✚', '#18786c', '#e3f5f3'], watching: ['◉', '#18786c', '#e3f5f3'] };
-const OUTCOME_LABEL = { sent: 'Sent', updated: 'Update sent', cancelled: 'Cancelled', postponed: 'Marked postponed', ignored: 'Ignored by you' };
+const OUTCOME_LABEL = { notinvite: 'Marked not an invite', sent: 'Sent', updated: 'Update sent', cancelled: 'Cancelled', postponed: 'Marked postponed', ignored: 'Ignored by you' };
 const ACT_FILTERS = [['all', 'All'], ['done', 'Sent & changed'], ['waiting', 'Waited for you'], ['other', 'Skipped & other']];
 const inFilter = (a) => actFilter === 'all' || (actFilter === 'done' ? ['sent', 'updated', 'cancelled', 'postponed'].includes(a.type)
   : actFilter === 'waiting' ? a.type === 'waiting' : !['sent', 'updated', 'cancelled', 'postponed', 'waiting'].includes(a.type));
@@ -1246,6 +1286,62 @@ async function renderActivity() {
   }
   if (!items.length) out.push(el('p', { class: 'muted' }, 'Nothing of this kind in the last 30 days.'));
   pane.replaceChildren(...out);
+}
+
+// ----- Feedback: "not an invite" (with undo), report a missed invite, download -----
+async function renderFeedback() {
+  const pane = $('atab-feedback');
+  const items = (await api('GET', '/api/feedback')).items || [];
+  const notInv = items.filter((x) => x.kind === 'not-invite');
+  const missed = items.filter((x) => x.kind === 'missed');
+  const first = (t) => String(t || '').split('\n').map((x) => x.trim()).filter(Boolean).slice(0, 2).join(' · ').slice(0, 160);
+  const row = (x, extra) => el('div', { class: 'arow' },
+    el('div', { class: 'ico', style: x.kind === 'missed' ? 'color:#c47a12;background:#fdf1dc' : 'color:#6d6e6f;background:#f1f0ef' }, x.kind === 'missed' ? '!' : '👎'),
+    el('div', { style: 'min-width:0' }, el('div', { class: 'tt' }, first(x.text) || '(empty)'),
+      el('div', { class: 'sub' }, [x.reason, x.chat, x.sender].filter(Boolean).join(' · ') || ' '),
+      x.note ? el('div', { class: 'det' }, x.note) : '', x.why ? el('div', { class: 'det muted' }, 'Nimantran said: ' + x.why) : ''),
+    el('div', { class: 'rt' }, fmtTime(x.at), extra));
+  // report a missed invite
+  const txt = el('textarea', { rows: 6, placeholder: 'Paste a WhatsApp message that should have become an invite (or waited for your OK)…' });
+  const recv = el('input', { type: 'date' }); recv.value = new Date().toISOString().slice(0, 10);
+  const out = el('div', {});
+  const check = async () => {
+    if (!txt.value.trim()) return;
+    const r = await api('POST', '/api/feedback/check', { text: txt.value, received: recv.value });
+    const label = { sure: '✓ Would be sent on its own', unsure: '● Would wait in Needs your OK', ignore: '– Would be ignored', update: '✓ Read as a schedule update' }[r.verdict] || r.verdict;
+    const m = r.meeting || {};
+    out.replaceChildren(el('div', { class: 'status ' + (r.verdict === 'ignore' ? 'bad' : 'good'), style: 'display:block' }, `${label}: ${r.reason}`),
+      r.meeting ? el('p', { class: 'muted' }, `Read as: ${m.title || '(no title)'} · ${m.date || 'no date'} · ${m.start ? m.start + (m.end ? '–' + m.end : '') : 'no time'}${m.venue ? ' · ' + m.venue : ''}`) : '',
+      el('div', { class: 'btns' }, el('button', { onclick: async () => {
+        await api('POST', '/api/feedback/missed', { text: txt.value, why: `${label}: ${r.reason}` });
+        txt.value = ''; out.replaceChildren(el('div', { class: 'status good', style: 'display:block' }, 'Saved in Feedback. Download it to share, so this case gets fixed and tested.'));
+        renderFeedbackList();
+      } }, 'Save as a missed invite')));
+  };
+  const listBox = el('div', {});
+  const renderFeedbackList = async () => {
+    const all = (await api('GET', '/api/feedback')).items || [];
+    const ni = all.filter((x) => x.kind === 'not-invite'), mi = all.filter((x) => x.kind === 'missed');
+    if ($('fbCounts')) $('fbCounts').textContent = `${ni.length} marked "not an invite" · ${mi.length} reported as missed`;
+    listBox.replaceChildren(
+      el('div', { class: 'day' }, `Marked "not an invite" (${ni.length})`),
+      ni.length ? el('div', {}, ...ni.map((x) => row(x, x.suppress
+        ? el('button', { class: 'light', title: 'Messages like this will be asked about again', onclick: async () => { await api('DELETE', '/api/feedback/' + x.id); renderFeedbackList(); } }, 'Undo')
+        : el('span', { class: 'badge gone' }, 'feedback only')))) : el('p', { class: 'muted' }, 'Nothing yet. In Needs your OK, click 👎 Not an invite on anything that should not have been picked up.'),
+      el('div', { class: 'day' }, `Reported as missed (${mi.length})`),
+      mi.length ? el('div', {}, ...mi.map((x) => row(x, el('button', { class: 'light', onclick: async () => { await api('DELETE', '/api/feedback/' + x.id); renderFeedbackList(); } }, 'Remove')))) : el('p', { class: 'muted' }, 'Nothing yet.'));
+  };
+  pane.replaceChildren(
+    el('div', { style: 'display:flex;gap:10px;align-items:center;margin-bottom:6px' },
+      el('div', { style: 'flex:1' }, el('b', { id: 'fbCounts' }, `${notInv.length} marked "not an invite" · ${missed.length} reported as missed`)),
+      el('a', { href: '/api/feedback/export', class: 'btnlink', download: 'nimantran-feedback.txt' }, '⬇ Download feedback (.txt)')),
+    el('p', { class: 'muted', style: 'margin-top:0' }, 'The download holds the message text: check it before sharing, as it may hold names or unpublished details.'),
+    el('div', { class: 'card', style: 'margin:12px 0 4px' },
+      el('h2', {}, 'Report a missed invite'),
+      el('p', { class: 'muted', style: 'margin:0 0 6px' }, 'Paste a message that should have been picked up. See how Nimantran reads it now, then save it.'),
+      txt, el('div', { class: 'recv' }, el('span', {}, 'Message received'), recv, el('button', { class: 'light', onclick: check }, 'Check how Nimantran reads it')), out),
+    listBox);
+  renderFeedbackList();
 }
 
 // ----- Who's watched (v2.1): the watched list is only what you approved; suggestions help -----

@@ -8,6 +8,10 @@ Meeting invites often come as WhatsApp messages or forwarded PDFs, not as calend
 
 **New in version 2.0: automatic mode.** Choose the WhatsApp groups and contacts where invites come from, and Nimantran checks them a few times a day on its own. When an invite is clear, it sends the calendar invite for you. When it isn't sure, it waits for your OK.
 
+**New in version 2.8: feedback.** On anything in **Needs your OK** that should never have been picked up, click **👎 Not an invite** (with a reason, if you like): messages much like it aren't asked about again. A new **Feedback** page lists what you marked (with undo), lets you paste a message that was **missed** to see how Nimantran reads it, and downloads everything as a text file to share, so each case can be fixed and tested. Also: an announcement with a date in one sentence and "call the helpdesk" in another is no longer taken for a meeting.
+
+**New in version 2.7: postponed to a new time.** In a schedule update, a session "postponed to 30 Dec, 4 PM" (or "→ 4:00 PM") becomes a **tentative** invite at the new date and time. A session only "postponed", with no new date or time, changes nothing.
+
 **New in version 2.6: tested against every way an invite could be missed.** About 40 kinds of invite message and reading problem, each tested end to end (see [What it catches](#what-it-catches-and-what-it-cant)). Photo captions, several meetings one per line, "12 noon", "at 4", Outlook and Google Calendar forwards, reminders, Teams links without a date, files not yet downloaded, messages that reach the Mac late, and a file that can't be opened no longer slip through. The sidebar warns if WhatsApp on the Mac is closed or has received nothing for a day.
 
 **New in version 2.5: fewer misses.** Messages about several sessions at once ("❌ Postponed: … ✅ Will go ahead: …") are now read: sessions going ahead become invites, postponed ones already in your calendar wait for your OK. A message with meeting words and a time is never dropped silently. A message too new to read is looked at again as soon as it is 5 minutes old, not at the next scheduled time. Each check says how many messages it read.
@@ -38,8 +42,9 @@ Meeting invites often come as WhatsApp messages or forwarded PDFs, not as calend
 - **Replies to an invite (new in 2.2):** a WhatsApp reply to an invite is matched to that meeting. A new date or time → **Send the update**; "later" or "postponed" with no new time → **Mark as postponed**; "cancelled" → **Cancel the invite**. Each one waits for your OK.
 - **Postponed meetings stay visible:** the meeting keeps its old slot, titled **"POSTPONED: …"**, shown as free time and with no reminder. When a new time comes, the same invite moves and its title and reminder come back.
 - **Look back (new in 2.3):** read the last 3, 5, 7 or up to 30 days of your watched chats again. Everything found waits in **Needs your OK**. Meetings already in your calendar, messages you already dealt with, and (unless you tick the box) meetings already over are left out.
+- **Feedback (new in 2.8):** **👎 Not an invite** on any item in **Needs your OK** that should not have been picked up; similar messages are then not asked about again (a clear invite still goes out). **Report a missed invite** shows how Nimantran reads a pasted message and saves it. **Download feedback** gives a text file to share.
 - **Activity:** everything it did, grouped by day, kept for 30 days. Each item that waited for you shows how it ended (sent, updated, postponed, cancelled or ignored by you), or **Still waiting · Open** if it is still in **Needs your OK**. Filter by **Sent & changed**, **Waited for you**, or **Skipped & other**.
-- **Schedule updates (new in 2.5):** one message about several sessions, marked ❌ / "Postponed:" / "Cancelled:" and ✅ / "Will go ahead:". Each session going ahead becomes its own invite (date from the top of the message, time and venue from its line, notes such as "join through the Teams link shared by e-mail" in the description). Each postponed or cancelled session already in your calendar waits for your OK; the rest are noted in **Activity**.
+- **Schedule updates (new in 2.5):** one message about several sessions, marked ❌ / "Postponed:" / "Cancelled:" and ✅ / "Will go ahead:". Each session going ahead becomes its own invite (date from the top of the message, time and venue from its line, notes such as "join through the Teams link shared by e-mail" in the description). A postponed session **with a new date or time** ("to 30 Dec, 4 PM", "→ 5:30 PM") becomes a **tentative** invite there (new in 2.7). A postponed session **with no new date or time** changes nothing, unless Nimantran sent it before: then it waits for **Mark as postponed**. A cancelled session that Nimantran sent waits for **Cancel the invite**. Everything else is noted in **Activity**.
 - **Nothing meeting-like is dropped (new in 2.5):** a message that mentions a meeting, presentation, review, session … (singular or plural) and a time goes to **Needs your OK** if Nimantran isn't sure, instead of being ignored.
 - **Tested against misses (new in 2.6):** see [What it catches](#what-it-catches-and-what-it-cant) for every kind of message and problem that is tested, and the few it can't read.
 - **A warning if WhatsApp on the Mac isn't receiving (new in 2.6):** if the app is closed, or no message has reached the Mac for a day, the sidebar says so in red.
@@ -76,7 +81,7 @@ Every row below is a test that runs a made-up WhatsApp file through the whole of
 | A PDF or Word invitation; one not yet downloaded waits and is read once it is | ✓ |
 | An invite split over two messages; two invites a minute apart | ✓ |
 | Several meetings in one message, one per line under "Tomorrow's meetings:" / "Schedule for …" | ✓ each one |
-| A schedule update: "❌ Postponed: … ✅ Will go ahead: …" | ✓ |
+| A schedule update: "❌ Postponed: … ✅ Will go ahead: …" | ✓ (postponed to a new date or time: a tentative invite) |
 | Replies: "moved to 5 pm", "we will have this meeting later", "this stands cancelled" | ✓ waits |
 | "Reminder: … today at 4 pm" for a meeting you never got (one already in your calendar is not sent twice) | ✓ |
 | A question about a meeting, "rescheduled to …" with no earlier invite, a meeting and a deadline together | ✓ waits |
@@ -88,6 +93,8 @@ Every row below is a test that runs a made-up WhatsApp file through the whole of
 | A message under 5 minutes old | ✓ read a few minutes later, by itself |
 | A file that can't be opened | ✓ waits; the other messages carry on |
 | WhatsApp on the Mac closed, or nothing received for a day | ⚠ a red warning in the sidebar |
+| An announcement with a date in one sentence and "call the helpdesk" in another (a meeting word and the date or time must be in the same sentence) | not an invite: ignored |
+| A message you marked **👎 Not an invite**, and messages much like it | not asked again (until you click **Undo** in Feedback) |
 | Chat, "Ok noted", "Yes mam 👍🏻", "Please share the file by EOD", "Meeting starts in 10 mins" | not invites: ignored |
 
 **Not caught** (Nimantran can't read these):
@@ -304,7 +311,7 @@ At the times in **Schedule**, Nimantran reads the new messages in your watched c
 | An invite with **something unclear**: a weekday without a date ("Thursday"), no date, no time, a change mentioned mid-sentence, a possible cancellation | Waits in **Needs your OK** |
 | A **reply to an invite** (WhatsApp's Reply, quoting the invite) that gives a new date or time, says postponed or "later", or says cancelled | Waits in **Needs your OK**, matched to that meeting (see below) |
 | A message (not a reply) that clearly says a meeting is **postponed** | Waits in **Needs your OK**, with the meeting to pick |
-| A **schedule update** about several sessions ("❌ Postponed: M/s A (11:00 AM), M/s B (12:15 PM) ✅ Will go ahead: M/s C, 3:00 PM – 4:00 PM, Conference Room") | Each session going ahead: an invite, **sent on its own** when the date and time are clear (or an update, if that session is already in your calendar at another time). Each postponed or cancelled session already in your calendar: waits in **Needs your OK** (**Mark as postponed** / **Cancel the invite**). Sessions not in your calendar: noted in **Activity** |
+| A **schedule update** about several sessions ("❌ Postponed: M/s A (11:00 AM), M/s B (12:15 PM) ✅ Will go ahead: M/s C, 3:00 PM – 4:00 PM, Conference Room") | Each session going ahead: an invite, **sent on its own** when the date and time are clear (or an update, if that session is already in your calendar at another time). Postponed **to a new date or time**: a **tentative** invite there, sent on its own (or the invite already sent for it moves there). Postponed with **no new date or time**: nothing, unless Nimantran sent it before (then it waits for **Mark as postponed**). Cancelled, and sent before: waits for **Cancel the invite**. The rest: noted in **Activity** |
 | Anything else with **meeting words and a time** that isn't clear ("Can we meet tomorrow at 3 pm?", "Presentations today 3 pm, revised schedule to follow") | Waits in **Needs your OK**. Never dropped silently |
 | **Not an invite**: chat, "Ok noted", questions with no meeting and time, deadlines ("submit by 5 pm"), reminders ("starts in 10 mins"), replies like "Will attend" | Ignored. Not stored anywhere |
 
@@ -328,7 +335,19 @@ Nothing here is ever sent without your click.
 > ❌ Postponed: M/s Alpha (11:00 AM), M/s Beta (12:15 PM) and M/s Gamma (1:45 PM)
 > ✅ Will go ahead: M/s Delta, 3:00 PM – 4:00 PM IST, 4th Floor Conference Room, Example Bhawan. You can also join online through the Teams link shared by e-mail.
 
-Nimantran sends **"Technical presentation: M/s Delta – RFQ 4 – Example AI Services"**, 28-12-2026, 15:00–16:00, venue "4th Floor Conference Room, Example Bhawan", with the Teams note in the description. For M/s Alpha, Beta and Gamma it looks for invites already in your calendar on that day with that name in the title: each one found waits for **Mark as postponed**; the others are listed in **Activity** ("Postponed, not in your calendar so nothing to change: …").
+Nimantran sends **"Technical presentation: M/s Delta – RFQ 4 – Example AI Services"**, 28-12-2026, 15:00–16:00, venue "4th Floor Conference Room, Example Bhawan", with the Teams note in the description. M/s Alpha, Beta and Gamma are postponed with no new date or time, so nothing is created for them. If Nimantran had sent one of them before (an invite on that day with that name in the title), that one waits for **Mark as postponed**. The rest are listed in **Activity** ("Postponed, not in your calendar so nothing to change: …").
+
+If the message gives new times, each becomes a **tentative** invite (calendars show it as tentative; it keeps its reminder):
+
+| The postponed line says | Tentative invite |
+|---|---|
+| M/s Alpha (11:00 AM) **to 30 Dec, 11 AM** | 30-12, 11:00–12:00 |
+| M/s Beta (12:15 PM) **to 5:30 PM** | same day, 17:30–18:30 (the new time; the day stays) |
+| **Postponed to 2 January:** M/s Alpha (11:00 AM), M/s Beta (12:15 PM) | each on 02-01 at its own time |
+| M/s Alpha (11:00 AM **→ 4:00 PM – 5:00 PM**) | same day, 16:00–17:00 |
+| M/s Gamma (1:45 PM) | nothing (no new date or time) |
+
+If Nimantran sent that session before, the same invite moves to the new time (tentative) and keeps its venue and link, so you don't get two.
 
 ![A schedule update](docs/screenshots/27-schedule-update.png)
 
@@ -367,6 +386,17 @@ Good times to look back: after adding new chats to **Who's watched** (they are r
 ![Look back](docs/screenshots/24-look-back.png)
 
 ![What a look-back found](docs/screenshots/25-look-back-found.png)
+
+**Feedback: when it picks up the wrong thing, or misses something.**
+
+- **👎 Not an invite**: on any item in **Needs your OK** that should never have been picked up (an announcement, a chat, a task). Pick a reason if you like (*An announcement or circular*, *Chat or a reply*, *A deadline or task*, *Something else*), add a note, and keep **Don't ask about messages like this again** ticked. The item leaves Needs your OK and nothing is sent. Messages that share most of their words with it are not asked about again; Activity notes each one ("Not asked: much like a message you marked "not an invite" …"). A clear invite (title, date and time) is still sent, however alike.
+- **Feedback** in the sidebar lists everything you marked. **Undo** makes Nimantran ask about messages like it again.
+- **Report a missed invite**: paste a message that should have been picked up and click **Check how Nimantran reads it**. It shows whether it would be sent, wait, or be ignored, and what it reads (title, date, time, venue). **Save as a missed invite** keeps it.
+- **⬇ Download feedback (.txt)**: everything above in one text file, to send to whoever maintains Nimantran, so each case is fixed and added as a test. It holds the message text, so check it before sharing.
+
+![Not an invite](docs/screenshots/30-not-an-invite.png)
+
+![Feedback](docs/screenshots/31-feedback.png)
 
 **Activity** lists everything it sent, updated, postponed, cancelled, skipped or looked back on, grouped by day (**Today**, **Yesterday**, then dates) and kept for 30 days. Each item that waited for you ends with how it ended:
 
@@ -559,6 +589,7 @@ A message that starts with **Updated:**, **Rescheduled:** or **Postponed:** is r
 | **Who's watched** says WhatsApp's Mac app was not found | Install WhatsApp from the App Store or whatsapp.com, open it, link it to your phone and let it load your chats. Click **Try again**. |
 | **Who's watched** says macOS did not let Nimantran read WhatsApp's chat file | **System Settings → Privacy & Security → Full Disk Access** → switch on **Nimantran** (add it with **+** from your Applications folder). Click **Try again**. |
 | **Who's watched** says the chat file is laid out differently | WhatsApp has changed something. Automatic mode can't run until Nimantran is updated; use **Paste an invite** meanwhile. |
+| After an update, the new buttons or pages aren't there | Look at the version under "Nimantran" at the top of the sidebar. If it's the old one: your browser may have saved the new download as **nimantran-mac (1).zip** (or (2), (3)…), so `unzip nimantran-mac.zip` opened an older one. Unzip the newest file (Finder, Downloads, sort by date) and run the installer again. At the end it now says which version is running. Then reload the page with **Command + Shift + R** |
 | Automatic mode found nothing, though an invite came | Is there a red ⚠ line in the sidebar about WhatsApp? Is the Mac awake and **WhatsApp on the Mac** up to date with your phone (open it and check the message is there)? Is that chat in **Who's watched** (search **Watched groups** or **Watched people**)? If the sender shows under **No chat yet**, link their older chat. Is the message from a group that is only under **Suggested**? Add it. Was the message under 5 minutes old? The sidebar then says **Looking again at …**: it is read then by itself. The sidebar line **Read … new messages in … chats** shows the last check did read your chats. To read a message again after an update of Nimantran, use **Look back… → 1 day**. |
 | Someone you expected isn't watched | Search **Watched people** and **Suggested**. Or use **Suggest from a person** on someone in the same group and tick them |
 | A PDF invite waits with "not downloaded" | Open that chat in WhatsApp on the Mac and click the PDF once to download it. Turn on auto-download for Documents (Setup Step 8). |
@@ -612,6 +643,7 @@ This removes the app, the auto-start and all saved data.
   - `sent-log.txt`: a list of the invites you sent, updated and cancelled, used for the "already sent", "is this an update?" and **Sent invites** features (you can open it in TextEdit)
   - `sent-details.json`: the details of each invite as last sent, so an update can keep what the new message leaves out
   - `sources.json`: which WhatsApp message each invite came from (message IDs and invite IDs only), so a reply to it can be matched
+  - `feedback.json`: what you marked "not an invite" and the missed invites you reported, with the message text (only on this Mac; never sent anywhere unless you download and share it)
   - `handled.json`: IDs of messages you already sent, cancelled, postponed or ignored (IDs and dates only, kept 60 days), so a look-back never brings them back
   - `watch.json`: your watched list, the people suggestions come from, and links you made (names and WhatsApp IDs only)
   - `watch-cache.json`: when each chat was added and the last suggestions, to notice new ones (IDs and counts only)
@@ -663,7 +695,7 @@ The file is made from the tests, so it always matches the code. To make it again
 
 ```
 npm install
-npm test                         # 117 checks: reading messages, PDFs, the page's API, sending (stand-in for Mail), automatic mode, who's watched, replies, look back, and 40 ways an invite could be missed (test/misses.test.js, made-up WhatsApp file)
+npm test                         # 121 checks: reading messages, PDFs, the page's API, sending (stand-in for Mail), automatic mode, who's watched, replies, look back, and 40 ways an invite could be missed (test/misses.test.js, made-up WhatsApp file)
 npm run test-cases               # writes docs/test-cases.txt: each test message and what Nimantran read from it
 INVITE_NO_MAIL=1 npm start       # run without Mail, e.g. on Linux; open http://localhost:3210
 ```
@@ -682,6 +714,7 @@ INVITE_NO_MAIL=1 npm start       # run without Mail, e.g. on Linux; open http://
 | `src/whatsapp.js` | Reads WhatsApp's Mac chat file (read-only copy): chat names, group members, new messages from watched chats, downloaded documents |
 | `src/public/index.html` | The page: sidebar, inbox (`renderWaiting`), Activity grouped by day (`renderActivity`), Who's watched, Schedule, Paste an invite |
 | `src/update.js` | `readUpdate`: one message about several sessions (❌ postponed / cancelled, ✅ going ahead); `readList`: several meetings one per line |
+| `src/feedback.js` | Your feedback: "not an invite" (and similar messages), missed invites, the export |
 | `test/misses.test.js` | Every way an invite could be missed, run end to end: add a case here whenever one slips through |
 | `src/auto.js` (schedule updates) | `handleUpdate`, `findSession`; the safety net in `classify`; the follow-up check (`followUpDue`) |
 | `src/auto.js` (activity) | `activityView()`: each waiting line with how it ended (`resolveNote` on your decision) |

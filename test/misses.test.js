@@ -143,7 +143,9 @@ test('Not missed: same title on another day is not taken as a move of the first 
 });
 
 test('Still ignored (not invites)', { skip: !hasSqlite && 'sqlite3 not installed' }, async () => {
-  const r = await scenario([{ text: 'Ok noted, thanks' }, { min: 3, text: 'Good morning all 🙏' }, { min: 6, text: 'Please share the file by EOD' }, { min: 9, text: 'Meeting starts in 10 mins' }]);
+  // an announcement with a date in one sentence and "call the helpdesk" in another is not a meeting
+  const announcement = 'Dear Team,\nWe are pleased to share that Example Office is onboarding an example meal card under employee welfare. *This benefit will be effective from 04.01.2100.*\nAs part of this welfare benefit, an amount of *Rs. 500* will be added to your wallet.\n1. Wide acceptance at restaurants and 1,50,000+ outlets.\n2. For any queries, call the helpdesk.';
+  const r = await scenario([{ text: 'Ok noted, thanks' }, { min: 3, text: 'Good morning all 🙏' }, { min: 6, text: 'Please share the file by EOD' }, { min: 9, text: 'Meeting starts in 10 mins' }, { min: 12, text: announcement }]);
   assert.equal(r.caught, 0, JSON.stringify(r));
 });
 

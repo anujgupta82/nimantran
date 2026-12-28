@@ -23,7 +23,7 @@ function fold(line) {
 
 /**
  * ev: { uid, sequence, title, start, end, allDay, location, description, postponed }
- * postponed: tentative, shown as free time, no reminder
+ * postponed: tentative, shown as free time, no reminder; tentative: a new time not yet confirmed (keeps its reminder)
  * An update keeps the uid and raises sequence, so calendars move the meeting instead of adding a copy.
  * opts.method: 'REQUEST' for an emailed invite (default), 'CANCEL' to take a sent invite off calendars
  *   (same uid, higher sequence), or undefined for a plain event file
@@ -57,7 +57,7 @@ function buildICS(ev, opts = { method: 'REQUEST' }) {
   }
   lines.push(
     `SEQUENCE:${Number(ev.sequence) || 0}`,
-    opts.method === 'CANCEL' ? 'STATUS:CANCELLED' : ev.postponed ? 'STATUS:TENTATIVE' : 'STATUS:CONFIRMED',
+    opts.method === 'CANCEL' ? 'STATUS:CANCELLED' : ev.postponed || ev.tentative ? 'STATUS:TENTATIVE' : 'STATUS:CONFIRMED',
     ev.postponed ? 'TRANSP:TRANSPARENT' : 'TRANSP:OPAQUE',
   );
   if (opts.method !== 'CANCEL' && !ev.postponed) lines.push('BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Reminder', 'TRIGGER:-PT15M', 'END:VALARM');

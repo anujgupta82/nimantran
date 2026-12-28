@@ -18,6 +18,7 @@ const store = require('./store');
 const sentlog = require('./sentlog');
 const { parse, splitNumbered, findWhen, fmtIST } = require('./parser');
 const { readUpdate, readList } = require('./update');
+const feedback = require('./feedback');
 const { planJobs } = require('./bundler');
 const { extractText } = require('./extract');
 const { meetingFromParse, earlierFor } = require('./meeting');
@@ -101,6 +102,18 @@ function resolveNote(pendingId, outcome, title) {
   if (changed) writeJson('activity.json', l.slice(-2000));
 }
 const OUTCOME_TYPES = ['sent', 'updated', 'ignored', 'cancelled', 'postponed'];
+// how Nimantran would read a message now (for "Report a missed invite"): nothing is sent or stored
+function explain(text, received = new Date()) {
+  const t = String(text || '');
+  const su = readUpdate(t, received) || readList(t, received);
+  if (su) return { verdict: 'update', reason: `Several sessions: ${su.goAhead.length} going ahead, ${su.postponed.length} postponed, ${su.cancelled.length} cancelled`, sessions: su };
+  const p = parse(t, { ref: received, receivedSetByUser: true });
+  const m = meetingFromParse(p, { originalText: t, attachments: [] });
+  const c = classify(m, t, false);
+  const like = c.verdict === 'unsure' ? feedback.likeNotInvite(t) : null;
+  return { verdict: like ? 'ignore' : c.verdict, reason: like ? 'Much like a message you marked "not an invite"' : c.reason,
+    meeting: { title: m.title || '', date: m.date || '', start: m.start || '', end: m.end || '', venue: m.venue || '', link: m.link || '' } };
+}
 /**
  * Activity for the page: each "waiting" line says whether it is still waiting (open) or how it ended. Lines from
  * before 2.4 have no link to their item: they are matched to a later decision from the same chat and sender.
@@ -159,6 +172,8 @@ function cleanSchedule(list) {
 }
 
 // ---------- sure / unsure / ignore ----------
+// words that on their own say "a meeting" (not "call", "meet", "address", "board" …: too common in other messages)
+const STRONG_SIGN_RE = /\b(meeting|review|discussion|session|workshop|training|presentation|interview|conference|webinar|vc|video conference|briefing|demo|consultation|inauguration|keynote|seminar|orientation)s?\b/i;
 // plurals count too ("presentations", "meetings")
 const INVITE_SIGN_RE = /\b(meeting|meet|review|discussion|call|session|sync|workshop|training|presentation|interview|conference|webinar|vc|briefing|demo|consultation|committee|board|inauguration|address|keynote|seminar|orientation|invitation|invite|agenda)s?\b/i;
 const DETAILS_SIGN_RE = /\b(meeting id|passcode|join|teams\.microsoft|meet\.google|zoom\.us|webex|venue|room|hall|bhawan|bhavan|o\/o)\b/i;
@@ -183,8 +198,13 @@ function classify(m, text, hasDoc) {
     const w = findWhen(t, new Date());
     const link = Boolean(m.link) || /teams\.microsoft|meet\.google|zoom\.us|webex|meeting id|passcode/i.test(t);
     const question = /\?\s*$/.test(t.trim());
-    // meeting words with a date or a time; a meeting link; or (not a question) both a date and a time
-    if ((INVITE_SIGN_RE.test(t) && (w.start || w.date)) || link || (!question && w.start && w.date && !DEADLINE_RE.test(t))) {
+    // judged sentence by sentence, so a date in one sentence and "call the helpdesk" in another don't add up to a meeting:
+    // a meeting word with a time; a real meeting word with a date; a meeting link; or (not a question) a date and a time
+    const near = t.split(/(?<=[.!?])\s+|\n+/).some((x) => {
+      const xw = findWhen(x, new Date());
+      return (INVITE_SIGN_RE.test(x) && xw.start) || (STRONG_SIGN_RE.test(x) && xw.date) || (!/\?\s*$/.test(x.trim()) && xw.start && xw.date && !DEADLINE_RE.test(x));
+    });
+    if (near || link) {
       return { verdict: 'unsure', reason: `${link && !w.date ? 'A meeting link without a date' : 'Mentions a meeting'}, but isn't clear (${c.reason.toLowerCase()}): please check` };
     }
   }
@@ -230,12 +250,15 @@ async function handleUpdate(su, job, chat, ctx) {
   const sender = [...new Set(job.msgs.map((x) => x.sender))].join(', ');
   const original = job.originalText;
   const label = su.kind + (su.subject ? ' – ' + su.subject : '');
-  // postponed / cancelled sessions: those already in your calendar wait for your OK (mark postponed / cancel)
+  // postponed / cancelled sessions: those already in your calendar wait for your OK (mark postponed / cancel).
+  // A postponed session with a new date or time becomes a TENTATIVE invite there (moving the one sent before, if any).
   const notInCalendar = [];
+  const moved = [];
   for (const [list, intent] of [[su.postponed, 'postpone'], [su.cancelled, 'cancel']]) {
     for (const it of list) {
       const key = `${baseKey}#${intent}:${sentlog.titleKey(it.name)}`;
       if (isHandled(key, ctx.handled || undefined)) { ctx.already++; continue; }
+      if (intent === 'postpone' && (it.newDate || it.newStart)) { moved.push(it); continue; }
       const row = findSession(it, su.date);
       if (!row) { notInCalendar.push(`${it.name}${it.start ? ' (' + it.start + ')' : ''}`); continue; }
       replyPending({ msg: { ...first, key, text: original }, chat, row, guessed: true, intent, quoted: null, ctx });
@@ -245,23 +268,40 @@ async function handleUpdate(su, job, chat, ctx) {
     const what = su.postponed.length && su.cancelled.length ? 'Postponed or cancelled' : su.cancelled.length ? 'Cancelled' : 'Postponed';
     note('skipped', { title: label, chat: chat.name, sender, detail: `${what}, not in your calendar so nothing to change: ${notInCalendar.join(', ')}` });
   }
-  // sessions going ahead: invites (or nothing, if already in your calendar at that time)
+  // sessions going ahead: invites (or nothing, if already in your calendar at that time); postponed sessions with a new
+  // date or time: tentative invites there
   const trial = inTrial(ctx.state);
   const from = store.get().settings.sendFrom;
-  for (const [i, it] of su.goAhead.entries()) {
-    const key = `${baseKey}#go:${i}`;
+  const mins = (hm) => { const [h, m] = hm.split(':').map(Number); return h * 60 + m; };
+  const hm = (x) => `${String(Math.floor(x / 60)).padStart(2, '0')}:${String(x % 60).padStart(2, '0')}`;
+  const sessions = [
+    ...su.goAhead.map((it, i) => ({ it, key: `${baseKey}#go:${i}`, tentative: false,
+      fields: { title: it.title, date: su.date || '', start: it.start || '', end: it.end || (it.start ? plusHour(it.start) : ''), allDay: false,
+        venue: it.venue || '', link: '', participants: '', description: it.note || '', endAuto: !it.endGiven, dateKind: su.dateKind } })),
+    ...moved.map((it) => {
+      // the new date and/or time; what isn't given stays as it was (and the meeting keeps its length)
+      const len = it.start && it.end ? mins(it.end) - mins(it.start) : 60;
+      const start = it.newStart || it.start || '';
+      const end = it.newEnd || (start ? hm(Math.min(mins(start) + (len > 0 ? len : 60), 23 * 60 + 59)) : '');
+      return { it: { ...it, name: it.name }, key: `${baseKey}#moved:${sentlog.titleKey(it.name)}`, tentative: true, oldDate: su.date,
+        fields: { title: it.title, date: it.newDate || su.date || '', start, end, allDay: false, venue: '', link: '', participants: '',
+          description: `Postponed${it.start ? ` from ${it.start}` : ''}${su.date && it.newDate && it.newDate !== su.date ? ` on ${su.date.split('-').reverse().join('-')}` : ''}: the new ${it.newDate && it.newStart ? 'date and time' : it.newDate ? 'date' : 'time'} is tentative.`,
+          endAuto: !it.newEndGiven, dateKind: it.newDate ? (it.newDateKind || 'written') : su.dateKind, tentative: true } };
+    }),
+  ];
+  for (const { it, key, fields, tentative, oldDate } of sessions) {
     if (isHandled(key, ctx.handled || undefined)) { ctx.already++; continue; }
-    const fields = { title: it.title, date: su.date || '', start: it.start || '', end: it.end || (it.start ? plusHour(it.start) : ''), allDay: false,
-      venue: it.venue || '', link: '', participants: '', description: it.note || '', endAuto: !it.endGiven, dateKind: su.dateKind };
     if (ctx.lookback && !ctx.lookback.includePast && isOver(fields)) { ctx.past++; continue; }
-    const row = findSession(it, su.date);
+    const row = findSession(it, tentative ? oldDate : su.date) || (tentative && fields.date !== oldDate ? findSession(it, fields.date) : null);
+    if (row && tentative && !fields.venue) { const d = sentlog.details(row.uid) || {}; fields.venue = d.venue || ''; fields.link = d.link || ''; }
     if (row && row.start === new Date(`${fields.date}T${fields.start}:00+05:30`).toISOString()) {
       ctx.skipped++;
       if (!ctx.lookback) note('skipped', { title: row.title, when: row.when, chat: chat.name, sender, detail: 'Going ahead as in your calendar: nothing to change' });
       continue;
     }
-    let verdict = su.date && it.start && su.dateKind !== 'weekday' ? 'sure' : 'unsure';
-    let reason = !su.date ? 'No date given' : !it.start ? 'No time given' : su.dateKind === 'weekday' ? 'Gives a weekday, not a date: which week?' : 'From a schedule update: ready to send';
+    let verdict = fields.date && fields.start && fields.dateKind !== 'weekday' ? 'sure' : 'unsure';
+    let reason = !fields.date ? 'No date given' : !fields.start ? 'No time given' : fields.dateKind === 'weekday' ? 'Gives a weekday, not a date: which week?'
+      : tentative ? 'Postponed to a new date or time: a tentative invite, ready to send' : 'From a schedule update: ready to send';
     if (verdict === 'sure' && ctx.lookback) { verdict = 'unsure'; reason = `Found by looking back ${ctx.lookback.days} day${ctx.lookback.days === 1 ? '' : 's'}: ready to send, waiting for your OK`; }
     if (verdict === 'sure' && trial) { verdict = 'unsure'; reason = `Trial period (first ${ctx.state.trialDays} days): ready to send, waiting for your OK`; }
     if (verdict === 'sure' && !from) { verdict = 'unsure'; reason = 'Choose an account in "Send from" first'; }
@@ -276,7 +316,7 @@ async function handleUpdate(su, job, chat, ctx) {
       continue;
     }
     try {
-      const r = await sendMeeting({ meeting: fields, to: myIds(), from, pasted: `${original}\n#${i}`, confirmResend: true, ...(row ? { updateOf: row.uid } : { updateChoice: 'new' }) });
+      const r = await sendMeeting({ meeting: fields, to: myIds(), from, pasted: `${original}\n#${key}`, confirmResend: true, ...(row ? { updateOf: row.uid } : { updateChoice: 'new' }) });
       if (!r.sent) throw new Error(r.message || 'Not sent');
       sentlog.linkSources([key, first.key], r.uid);
       ctx.done++;
@@ -541,6 +581,14 @@ async function handle(job, chat, ctx) {
   if (verdict === 'sure' && !from) { verdict = 'unsure'; reason = 'Choose an account in "Send from" first'; }
   if (verdict === 'sure' && !m.cancel && !myIds().length) { verdict = 'unsure'; reason = 'Add your email IDs to "My IDs" first'; }
 
+  // much like a message you marked "not an invite": don't ask again (a clear invite would still have gone out)
+  const like = verdict === 'unsure' && c.verdict !== 'sure' ? feedback.likeNotInvite(text || job.parseText) : null;
+  if (like) {
+    ctx.ignored++;
+    if (!ctx.lookback) note('skipped', { title: String(text || '').split('\n').find((l) => l.trim()) || 'A message', chat: chat.name, sender: info.sender,
+      detail: `Not asked: much like a message you marked "not an invite" on ${new Date(like.at).toLocaleDateString('en-GB').replace(/\//g, '-')}${like.reason ? ` (${like.reason})` : ''}` });
+    return;
+  }
   if (verdict === 'unsure') {
     const pendingId = addPending({ ...info, kind: m.cancel ? 'cancel' : 'invite', reason, trial: trial && c.verdict === 'sure', meeting: fields, cancelOf: m.cancelOf || null, lookback: Boolean(ctx.lookback) });
     if (!pendingId) { ctx.already++; return; }
@@ -759,6 +807,17 @@ async function decide(id, { action, meeting, updateChoice, target } = {}) {
   const l = pendingList();
   const p = l.find((x) => x.id === id);
   if (!p) throw new Error('That item is no longer waiting');
+  if (action === 'notInvite') {
+    // your feedback: this should not have been picked up. Kept on this Mac; similar messages aren't asked about again.
+    const { reason = '', note: fbNote = '', suppress = true } = arguments[1] || {};
+    savePending(l.filter((x) => x !== p));
+    markHandled(p.key);
+    feedback.add({ kind: 'not-invite', reason: String(reason).slice(0, 100), note: String(fbNote).slice(0, 500), text: p.original || '', chat: p.chat, sender: p.sender, why: p.reason, suppress: Boolean(suppress) });
+    resolveNote(p.id, 'notinvite');
+    note('ignored', { title: (p.meeting && p.meeting.title) || String(p.original || '').split('\n').find((x) => x.trim()) || '', chat: p.chat, sender: p.sender,
+      detail: `Marked "not an invite" by you${reason ? ` (${reason})` : ''}${suppress ? ': messages like it won\'t be asked about again' : ''}` });
+    return { done: true };
+  }
   if (action === 'ignore') {
     savePending(l.filter((x) => x !== p));
     markHandled(p.key);
@@ -801,5 +860,5 @@ function startScheduler() {
   setTimeout(tick, 5000).unref?.();
 }
 
-module.exports = { setAppCheck, activityView, run, status, configure, decide, classify, replyIntent, findTarget, LOOKBACK_MAX, isDue, followUpDue, latestDue, nextRun, cleanSchedule, startScheduler, setWhatsApp, whatsapp,
+module.exports = { explain, feedback, setAppCheck, activityView, run, status, configure, decide, classify, replyIntent, findTarget, LOOKBACK_MAX, isDue, followUpDue, latestDue, nextRun, cleanSchedule, startScheduler, setWhatsApp, whatsapp,
   saveWatch, watch, pendingList, activity, DEFAULT_SCHEDULE, SETTLE_MIN };

@@ -24,6 +24,8 @@ function createApp() {
   const small = express.json({ limit: '200kb' });
   app.use((req, res, next) => (req.path === '/api/read' ? next() : small(req, res, next)));
   // never let the browser keep an old copy of the page
+  // which version is running (the installer checks this after an update)
+  app.get('/api/version', (req, res) => res.json({ version: require('../package.json').version }));
   app.use(express.static(path.join(__dirname, 'public'), { etag: false, lastModified: false, setHeaders: (res) => res.setHeader('Cache-Control', 'no-store') }));
 
   const ok = (res, body = {}) => res.json({ ok: true, ...body });
@@ -119,6 +121,25 @@ function createApp() {
   app.post('/api/watch/link', wrap((req, res) => ok(res, { rules: W.link((req.body || {}).memberJid, (req.body || {}).chatJid) })));
   app.get('/api/pending', wrap((req, res) => ok(res, { items: auto.pendingList().slice().reverse() })));
   app.post('/api/pending/:id', wrap(async (req, res) => ok(res, await auto.decide(req.params.id, req.body || {}))));
+  // ---------- your feedback (v2.8): "not an invite", missed invites; kept on this Mac ----------
+  app.get('/api/feedback', wrap((req, res) => ok(res, { items: auto.feedback.list().slice().reverse() })));
+  app.delete('/api/feedback/:id', wrap((req, res) => { auto.feedback.remove(req.params.id); ok(res, { done: true }); }));
+  app.post('/api/feedback/check', wrap((req, res) => {
+    const b = req.body || {};
+    const received = b.received ? new Date(`${b.received}T12:00:00+05:30`) : new Date();
+    ok(res, auto.explain(b.text, received));
+  }));
+  app.post('/api/feedback/missed', wrap((req, res) => {
+    const b = req.body || {};
+    if (!String(b.text || '').trim()) throw Object.assign(new Error('Paste the message first'), { status: 400 });
+    const e = auto.feedback.add({ kind: 'missed', text: String(b.text).slice(0, 20000), note: String(b.note || '').slice(0, 500), chat: String(b.chat || '').slice(0, 100), why: String(b.why || '').slice(0, 300) });
+    ok(res, { item: e });
+  }));
+  app.get('/api/feedback/export', wrap((req, res) => {
+    res.set('Content-Type', 'text/plain; charset=utf-8');
+    res.set('Content-Disposition', 'attachment; filename="nimantran-feedback.txt"');
+    res.send(auto.feedback.exportText());
+  }));
   app.get('/api/activity', wrap((req, res) => ok(res, { items: auto.activityView() })));
 
   app.get('/api/sent', wrap((req, res) => ok(res, { invites: sentlog.cancellable() })));
