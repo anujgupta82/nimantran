@@ -181,7 +181,9 @@ function resolveRange(s, e) {
 }
 
 function findTime(text) {
-  const text2 = text.replace(/\b([01]\d|2[0-3])([0-5]\d)\s*(hrs?|hours)\b/gi, '$1:$2 $3');
+  // "12 noon", "noon" → 12:00; "midnight" → 00:00 (as times the rest of the reader understands)
+  const text2 = text.replace(/\b([01]\d|2[0-3])([0-5]\d)\s*(hrs?|hours)\b/gi, '$1:$2 $3')
+    .replace(/\b(?:12\s*)?(?:noon|mid-?day)\b/gi, '12:00 pm').replace(/\b(?:12\s*)?mid-?night\b/gi, '12:00 am');
   let m;
   const ranges = [];
   RANGE_RE.lastIndex = 0;
@@ -207,6 +209,12 @@ function findTime(text) {
     const h = t.mer ? to24(t.h, t.mer) : guessHour(t.h);
     const start = h * 60 + t.mi;
     return { start, end: start + 60, explicitEnd: false };
+  }
+  // "at 4", "@ 11": a bare hour after "at" — taken in office hours, and flagged as a guess (it then waits for the user's OK)
+  const at = /(?:\bat|@)\s*(\d{1,2})(?![\d:.]|\s*(?:days?|weeks?|months?|years?|mins?|minutes?|hours?|hrs?|%|th|st|nd|rd)\b)/i.exec(text2);
+  if (at && Number(at[1]) >= 1 && Number(at[1]) <= 12) {
+    const start = guessHour(Number(at[1])) * 60;
+    return { start, end: start + 60, explicitEnd: false, guessed: true };
   }
   return null;
 }
@@ -391,7 +399,14 @@ function splitCommaLine(line) {
   if (line.length > 120 || isProse(line)) return line;
   const pureWhen = parts.filter((p) => meaningfulRest(removeDateTime(p)).length === 0 && /\d\s*(a\.?\s?m|p\.?\s?m|hrs?)\b|\d[:.]\d{2}/i.test(p));
   const hasWords = parts.some((p) => meaningfulRest(removeDateTime(p)).replace(/\s/g, '').length >= 3);
-  return pureWhen.length && hasWords ? parts.join('\n') : line;
+  if (pureWhen.length && hasWords) return parts.join('\n');
+  // "Budget review tomorrow 11 am, Committee Room": a short place after the comma is the venue
+  const last = parts[parts.length - 1];
+  const hasTime = /\d\s*(a\.?\s?m|p\.?\s?m|hrs?)\b|\d[:.]\d{2}/i.test(line);
+  if (hasTime && parts.length >= 2 && LOCATION_RE.test(last) && last.split(/\s+/).length <= 5 && !/\d\s*(a\.?\s?m|p\.?\s?m)\b/i.test(last)) {
+    return parts.slice(0, -1).join(', ') + '\n' + last;
+  }
+  return line;
 }
 function fmtParts(p) { return `${String(p.d).padStart(2, '0')}-${String(p.m + 1).padStart(2, '0')}-${p.y}`; }
 
@@ -484,6 +499,7 @@ function parse(rawText, opts = {}) {
   } else {
     start = istToDate(y, dateHit.m, dateHit.d, Math.floor(timeHit.start / 60), timeHit.start % 60);
     end = istToDate(y, dateHit.m, dateHit.d, Math.floor(timeHit.end / 60), timeHit.end % 60);
+    if (timeHit.guessed) warnings.push('The time has no am or pm: guessed, please check');
     if (!timeHit.explicitEnd) warnings.push('No end time given; set to 1 hour');
     if (timeHit.agenda) warnings.push('Times taken from the agenda (first to last session)');
   }
@@ -572,6 +588,8 @@ function parse(rawText, opts = {}) {
   return {
     status: noDate ? 'incomplete' : 'ok',
     endGiven: Boolean(!allDay && timeHit && timeHit.explicitEnd),
+    // how the date was found: 'written' (24 December), 'relative' (today, tomorrow), 'weekday' (Thursday), 'none'
+    dateKind: noDate ? 'none' : dateHit.weekdayOnly ? 'weekday' : dateHit.relative ? 'relative' : 'written',
     ...(noDate ? { reason: 'No date found', noDate: true } : {}),
     title,
     start,
@@ -625,4 +643,26 @@ function splitNumbered(text) {
   return items.map((t) => (head ? head + '\n' + t : t));
 }
 
-module.exports = { splitNumbered, parse, fmtIST, describeWhen, istToDate };
+/**
+ * The date and time in a short reply ("Moved to 5 pm", "Shifted to tomorrow 11 am", "Postponed to 30 December 4 pm").
+ * received: when the reply came (Date). Returns { date: 'YYYY-MM-DD' | null, dateKind, start: 'HH:MM' | null,
+ * end: 'HH:MM' | null, endGiven } — null parts were not in the reply.
+ */
+function findWhen(text, received) {
+  const clean = stripFormatting(normalise(String(text || ''))).replace(URL_RE, ' ');
+  const ref = istParts(received || new Date());
+  const hit = findDate(clean, ref).first;
+  let date = null, dateKind = 'none';
+  if (hit) {
+    const y = hit.y != null ? hit.y : resolveYear(hit.m, hit.d, null, ref);
+    if (validDate(y, hit.m, hit.d)) {
+      date = `${y}-${String(hit.m + 1).padStart(2, '0')}-${String(hit.d).padStart(2, '0')}`;
+      dateKind = hit.weekdayOnly ? 'weekday' : hit.relative ? 'relative' : 'written';
+    }
+  }
+  const t = findTime(clean);
+  const hm = (min) => `${String(Math.floor(min / 60) % 24).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
+  return { date, dateKind, start: t ? hm(t.start) : null, end: t && t.explicitEnd ? hm(t.end) : null, endGiven: Boolean(t && t.explicitEnd) };
+}
+
+module.exports = { splitNumbered, parse, fmtIST, describeWhen, istToDate, findWhen };

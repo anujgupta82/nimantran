@@ -104,21 +104,237 @@
   td input { padding: 5px 7px; }
   .gcard { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin-bottom: 10px; }
   .muted { color: var(--muted); font-size: 12px; }
+
+  /* ---------- automatic mode (v2.0) ---------- */
+  .auto { max-width: 1400px; margin: 14px auto 0; padding: 0 20px; }
+  .autobar { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .switch { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; font-size: 15px; cursor: pointer; }
+  .switch input { width: 18px; height: 18px; }
+  .autoswitch { display: flex; flex-direction: column; gap: 4px; }
+  .onoff { margin-left: 26px; font-weight: 700; font-size: 13px; letter-spacing: .5px; }
+  .onoff.on { color: var(--green); }
+  .onoff.off { color: var(--red); }
+  .autostat { flex: 1; color: var(--muted); font-size: 13px; min-width: 260px; line-height: 1.6; }
+  .autostat b { color: var(--text); font-weight: 600; }
+  .badge { display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: 10px; background: var(--blue-light); color: var(--blue-dark); }
+  .badge.trial { background: var(--orange-light); color: #8a4500; }
+  .badge.sent, .badge.updated, .badge.cancelled { background: var(--green-light); color: var(--green); }
+  .badge.waiting { background: var(--orange-light); color: #8a4500; }
+  .badge.error { background: var(--red-light); color: var(--red); }
+  .badge.skipped, .badge.ignored { background: #eceff1; color: #455a64; }
+  .tabs { display: flex; gap: 4px; margin: 12px 0 0; border-bottom: 2px solid var(--line); }
+  .tabs button { background: none; color: var(--muted); border-radius: 6px 6px 0 0; padding: 8px 14px; font-weight: 600; }
+  .tabs button.on { background: #fff; color: var(--blue-dark); box-shadow: 0 2px 0 #fff, inset 0 0 0 1px var(--line); }
+  .tabs .count { display: inline-block; min-width: 20px; padding: 0 6px; margin-left: 4px; border-radius: 10px; background: var(--orange); color: #fff; font-size: 12px; }
+  .tabpane { background: #fff; border: 1px solid var(--line); border-top: 0; border-radius: 0 0 8px 8px; padding: 14px 16px; }
+  .wait { border: 1px solid var(--line); border-left: 4px solid var(--orange); border-radius: 8px; padding: 10px 14px; margin-bottom: 12px; }
+  .wait .meta { color: var(--muted); font-size: 13px; }
+  .wait .why { margin: 6px 0; font-weight: 600; color: #8a4500; }
+  .wait pre { white-space: pre-wrap; background: var(--grey); border-radius: 6px; padding: 8px 10px; max-height: 180px; overflow: auto; font: 13px/1.45 inherit; margin: 6px 0; }
+  .wait .grid { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap: 8px; }
+  .wait .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .wait .btns { display: flex; gap: 8px; margin-top: 10px; }
+  table.act { width: 100%; border-collapse: collapse; font-size: 13px; }
+  table.act td, table.act th { text-align: left; padding: 6px 8px; border-bottom: 1px solid #eef1f5; vertical-align: top; }
+  .chatlist { max-height: 420px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; margin-top: 8px; }
+  .chatrow { display: flex; align-items: center; gap: 10px; padding: 7px 12px; border-bottom: 1px solid #eef1f5; cursor: pointer; }
+  .chatrow:hover { background: var(--grey); }
+  .chatrow .t { font-size: 12px; color: var(--muted); margin-left: auto; }
+  details.manual { max-width: 1400px; margin: 14px auto; padding: 0 20px; }
+  details.manual > summary { cursor: pointer; font-weight: 600; color: var(--blue-dark); background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 10px 16px; list-style: none; }
+  details.manual > summary::before { content: '▸ '; }
+  details.manual[open] > summary::before { content: '▾ '; }
+  details.manual > main { padding: 14px 0 0; }
+.wait .quote { border-left: 3px solid #26a69a; background: #f1f8f7; padding: 6px 10px; margin: 6px 0; border-radius: 4px; white-space: pre-wrap; font-size: 13px; }
+.wait .replies { background: #fff8e1; padding: 6px 10px; margin: 6px 0; border-radius: 4px; font-size: 13px; }
+.badge.postponed { background: #ede7f6; color: #4527a0; }
+.lookback { margin-top: 10px; padding: 10px 12px; background: var(--blue-light); border-radius: 8px; font-size: 14px; }
+.lookback .qd { min-width: 38px; padding: 4px 8px; }
+.lookback .qd.on { background: var(--blue); color: #fff; }
+/* ===================== v2.4 look: sidebar + workspace, clean lists, soft chips ===================== */
+:root { --blue: #4573d2; --blue-dark: #1e1f21; --blue-light: #eef3fd; --green: #3d8c63; --green-light: #e5f4ec;
+        --orange: #c47a12; --orange-light: #fdf1dc; --red: #d1395a; --red-light: #fde8ec; --grey: #f9f8f8;
+        --line: #edeae9; --text: #1e1f21; --muted: #6d6e6f; --coral: #f06a6a; --side: #2e2e30; --side-2: #3a3a3d; --purple: #8d6bd6; }
+body { background: #fff; font-size: 14px; letter-spacing: .1px; }
+.shell { display: flex; min-height: 100vh; }
+/* sidebar */
+.side { width: 264px; flex: 0 0 264px; background: var(--side); color: #f5f4f3; display: flex; flex-direction: column; position: sticky; top: 0; height: 100vh; overflow-y: auto; }
+.brand { display: flex; align-items: center; gap: 10px; padding: 18px 18px 14px; }
+.brand .logo { width: 32px; height: 32px; border-radius: 9px; background: linear-gradient(135deg, var(--coral), #fc979a); color: #fff; font-weight: 700; display: grid; place-items: center; font-size: 17px; }
+.brand .name { font-weight: 600; font-size: 16px; }
+.brand .ver { font-size: 11.5px; color: #a2a0a2; }
+.sidecard { margin: 4px 12px 10px; padding: 12px; background: var(--side-2); border-radius: 10px; }
+.side .switch { color: #fff; font-weight: 600; font-size: 14px; }
+.side .switch input { accent-color: var(--coral); }
+.side .onoff { margin-left: 26px; font-size: 12px; }
+.side .onoff.on { color: #7fd4a8; }
+.side .onoff.off { color: #ff8f9f; }
+.side .autostat { color: #c9c7c8; font-size: 12px; line-height: 1.65; margin-top: 8px; min-width: 0; }
+.side .autostat b { color: #fff; }
+.side .badge.trial { background: #5b4a2a; color: #ffd591; white-space: normal; }
+.nav { display: flex; flex-direction: column; padding: 4px 8px; gap: 1px; }
+.nav button { display: flex; align-items: center; gap: 10px; background: none; color: #e9e8e8; text-align: left; padding: 8px 10px; border-radius: 6px; font-size: 14px; font-weight: 500; }
+.nav button:hover { background: #ffffff14; filter: none; }
+.nav button.on { background: #ffffff24; color: #fff; }
+.nav .ic { width: 18px; text-align: center; color: #a2a0a2; font-size: 14px; }
+.nav button.on .ic { color: var(--coral); }
+.nav .lbl { flex: 1; }
+.nav .count { min-width: 20px; padding: 1px 7px; border-radius: 10px; background: var(--coral); color: #fff; font-size: 11.5px; font-weight: 700; text-align: center; }
+.navsep { margin: 14px 10px 4px; font-size: 11px; text-transform: uppercase; letter-spacing: .8px; color: #8f8d8f; }
+.sidefoot { margin-top: auto; padding: 14px 18px; }
+.side .pill { display: inline-block; font-size: 11.5px; padding: 4px 10px; border-radius: 12px; background: #ffffff1a; color: #e9e8e8; }
+.side .pill.good { background: #2f5a45; color: #bdf0d3; }
+.side .pill.warn { background: #6b4a1e; color: #ffd591; }
+/* workspace */
+.content { flex: 1; min-width: 0; padding: 0 32px 40px; }
+.topbar { display: flex; align-items: center; gap: 16px; padding: 20px 0 16px; border-bottom: 1px solid var(--line); margin-bottom: 18px; position: sticky; top: 0; background: #fff; z-index: 5; }
+.topbar h1 { font-size: 22px; font-weight: 600; margin: 0; }
+.tb-title { flex: 1; min-width: 0; }
+.tb-sub { color: var(--muted); font-size: 13px; margin-top: 3px; }
+.tb-actions { display: flex; gap: 8px; }
+/* buttons */
+button { border-radius: 6px; font-weight: 500; padding: 7px 14px; }
+button.light { background: #fff; color: var(--text); box-shadow: inset 0 0 0 1px #cfcbcb; }
+button.light:hover { background: var(--grey); filter: none; }
+button.danger { background: #fff; color: var(--red); box-shadow: inset 0 0 0 1px #f3b7c3; }
+button.danger:hover { background: var(--red-light); filter: none; }
+button.plain { color: var(--blue); }
+.status { border-radius: 8px; }
+/* the old card frame is not needed inside the workspace */
+.content .card { border-color: var(--line); border-radius: 10px; }
+details.manual { max-width: none; margin: 0; padding: 0; }
+details.manual > summary { display: none; }
+details.manual > main { padding: 0; max-width: none; }
+.lookback { background: var(--grey); border: 1px solid var(--line); margin: 0 0 14px; }
+.lookback .qd { box-shadow: inset 0 0 0 1px #cfcbcb; }
+/* chips */
+.badge { border-radius: 12px; font-weight: 500; font-size: 12px; padding: 2px 9px; white-space: nowrap; }
+.badge.sent { background: var(--green-light); color: var(--green); }
+.badge.updated, .badge.lb { background: var(--blue-light); color: #2b55ad; }
+.badge.cancelled, .badge.error { background: var(--red-light); color: var(--red); }
+.badge.waiting, .badge.trial { background: var(--orange-light); color: #8a5a0b; }
+.badge.postponed { background: #efe9fb; color: #5b3fae; }
+.badge.skipped, .badge.ignored, .badge.gone { background: #f1f0ef; color: #6d6e6f; }
+.badge.suggested, .badge.watching { background: #e3f5f3; color: #18786c; }
+/* avatars */
+.av { width: 28px; height: 28px; border-radius: 50%; display: inline-grid; place-items: center; color: #fff; font-size: 11.5px; font-weight: 700; flex: 0 0 28px; }
+/* inbox: list on the left, the chosen item on the right */
+.inbox { display: grid; grid-template-columns: minmax(300px, 380px) 1fr; gap: 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; min-height: 420px; }
+.ilist { border-right: 1px solid var(--line); background: #fff; overflow-y: auto; max-height: calc(100vh - 170px); }
+.ihead { padding: 10px 14px; font-size: 12px; color: var(--muted); border-bottom: 1px solid var(--line); background: var(--grey); }
+.irow { display: flex; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--line); cursor: pointer; align-items: flex-start; }
+.irow:hover { background: var(--grey); }
+.irow.on { background: var(--blue-light); box-shadow: inset 3px 0 0 var(--blue); }
+.irow .tt { font-weight: 600; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.irow .sub { font-size: 12px; color: var(--muted); margin-top: 3px; }
+.irow .chips { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 6px; }
+.idetail { padding: 18px 22px; overflow-y: auto; max-height: calc(100vh - 170px); }
+.idetail .wait { border: 0; padding: 0; margin: 0; }
+.idetail .wait .why { color: #8a5a0b; background: var(--orange-light); padding: 8px 12px; border-radius: 8px; font-weight: 500; }
+.idetail .wait pre { background: var(--grey); border: 1px solid var(--line); }
+.idetail .wait .btns { padding-top: 14px; border-top: 1px solid var(--line); margin-top: 16px; flex-wrap: wrap; }
+.idetail h2.dt { font-size: 20px; margin: 0 0 4px; color: var(--text); }
+@media (max-width: 1000px) { .inbox { grid-template-columns: 1fr; } .ilist { border-right: 0; max-height: 300px; } }
+/* empty states */
+.empty { text-align: center; padding: 60px 20px; color: var(--muted); }
+.empty .big { width: 72px; height: 72px; border-radius: 50%; margin: 0 auto 14px; display: grid; place-items: center; font-size: 32px; background: var(--green-light); color: var(--green); }
+.empty h3 { color: var(--text); margin: 0 0 6px; font-size: 17px; }
+/* activity grouped by day */
+.day { font-size: 12px; text-transform: uppercase; letter-spacing: .7px; color: var(--muted); margin: 18px 0 6px; font-weight: 600; }
+.day:first-child { margin-top: 0; }
+.arow { display: grid; grid-template-columns: 32px 1fr auto; gap: 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; margin-bottom: 6px; align-items: start; }
+.arow:hover { background: var(--grey); }
+.arow .ico { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 700; }
+.arow .tt { font-weight: 600; }
+.arow .sub { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+.arow .det { font-size: 13px; color: #464748; margin-top: 4px; }
+.arow .rt { text-align: right; font-size: 12px; color: var(--muted); white-space: nowrap; display: flex; flex-direction: column; gap: 5px; align-items: flex-end; }
+.arow .open { cursor: pointer; }
+.afilter { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+.afilter button { background: #fff; color: var(--muted); box-shadow: inset 0 0 0 1px var(--line); padding: 5px 12px; border-radius: 16px; font-size: 12.5px; }
+.afilter button.on { background: var(--text); color: #fff; box-shadow: none; }
+/* other lists */
+.chatlist { border-color: var(--line); border-radius: 10px; }
+.chatrow { border-bottom-color: var(--line); padding: 9px 14px; }
+table.act td, table.act th { border-bottom-color: var(--line); padding: 9px 10px; }
+table.act th { font-size: 12px; color: var(--muted); font-weight: 600; }
+.content .tabs { border-bottom: 1px solid var(--line); gap: 2px; }
+.content .tabs button { background: none; box-shadow: none; color: var(--muted); border-radius: 0; border-bottom: 2px solid transparent; padding: 8px 12px; }
+.content .tabs button.on { color: var(--text); border-bottom-color: var(--coral); background: none; box-shadow: none; }
+.panel .tabs button.on { border-bottom-color: var(--coral); color: var(--text); }
+.content .tabpane { border: 0; padding: 0; border-radius: 0; background: none; }
+.side .warnline { display: block; color: #ffb4a8; font-weight: 600; margin: 4px 0; line-height: 1.45; }
+.fbform { margin-top: 14px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--grey); }
+.fbform input[type=text] { width: 100%; }
+a.btnlink { display: inline-block; padding: 7px 14px; border-radius: 6px; box-shadow: inset 0 0 0 1px #cfcbcb; color: var(--text); text-decoration: none; font-size: 13px; font-weight: 500; background: #fff; }
+a.btnlink:hover { background: var(--grey); }
 </style>
 </head>
 <body>
-<header>
-  <div>
-    <h1>Nimantran <span style="font-weight:400;opacity:.85;font-size:15px">· Meeting Invite</span></h1>
-    <div class="sub">Paste a meeting message, check the details, send it as a calendar invite · <span id="version"></span></div>
+<div class="shell">
+<!-- SIDEBAR: automatic mode, its status, and where to go -->
+<aside class="side">
+  <div class="brand">
+    <div class="logo">N</div>
+    <div><div class="name">Nimantran</div><div class="ver" id="version"></div></div>
   </div>
-  <div class="spacer"></div>
-  <span class="pill" id="senderPill">Sending: …</span>
-  <button onclick="openPanel('sent')">Sent invites</button>
-  <button onclick="openPanel('ids')">Email IDs &amp; groups</button>
-  <button onclick="openPanel('settings')">Settings</button>
-</header>
+  <div class="sidecard">
+    <div class="autoswitch">
+      <label class="switch"><input type="checkbox" id="autoOn"> Automatic mode</label>
+      <div class="onoff" id="autoOnOff"></div>
+    </div>
+    <div class="autostat" id="autoStat">Loading…</div>
+  </div>
+  <nav class="nav">
+    <button data-atab="waiting" class="on"><span class="ic">◎</span><span class="lbl">Needs your OK</span><span class="count hidden" id="waitCount">0</span></button>
+    <button data-atab="activity"><span class="ic">≡</span><span class="lbl">Activity</span></button>
+    <button data-atab="watch"><span class="ic">◉</span><span class="lbl">Who's watched</span></button>
+    <button data-atab="schedule"><span class="ic">◷</span><span class="lbl">Schedule</span></button>
+    <div class="navsep">Send it yourself</div>
+    <button data-view="paste" id="navPaste"><span class="ic">✎</span><span class="lbl">Paste an invite</span></button>
+    <button onclick="openPanel('sent')"><span class="ic">✓</span><span class="lbl">Sent invites</span></button>
+    <div class="navsep">Set up</div>
+    <button onclick="openPanel('ids')"><span class="ic">@</span><span class="lbl">Email IDs &amp; groups</span></button>
+    <button onclick="openPanel('settings')"><span class="ic">⚙</span><span class="lbl">Settings</span></button>
+    <button data-atab="feedback"><span class="ic">✉</span><span class="lbl">Feedback</span></button>
+  </nav>
+  <div class="sidefoot"><span class="pill" id="senderPill">Sending: …</span></div>
+</aside>
 
+<!-- MAIN: the view chosen in the sidebar -->
+<div class="content">
+  <div class="topbar">
+    <div class="tb-title">
+      <h1 id="viewTitle">Needs your OK</h1>
+      <div class="tb-sub" id="viewSub"></div>
+    </div>
+    <div class="tb-actions" id="autoActions">
+      <button class="light" id="lookBtn">Look back…</button>
+      <button id="runNow">Check now</button>
+    </div>
+  </div>
+  <div class="lookback hidden" id="lookPane">
+    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px">
+      <b>Look back:</b> read the last
+      <button class="light qd" data-days="3">3</button><button class="light qd" data-days="5">5</button><button class="light qd" data-days="7">7</button>
+      <input type="number" id="lookDays" min="1" max="30" value="3" style="width:70px"> days of your watched chats
+      <label class="check" style="margin:0"><input type="checkbox" id="lookPast"> Include meetings already over</label>
+      <button id="lookGo">Look back now</button>
+      <button class="plain" id="lookClose">Close</button>
+    </div>
+    <p class="muted" style="margin:6px 0 0">Everything found waits in <b>Needs your OK</b>, even clear invites. Meetings already in your calendar, and messages you already sent, cancelled or ignored, are left out. Only the chats in <b>Who's watched</b> are read. Up to 30 days.</p>
+  </div>
+  <div class="status" id="autoMsg"></div>
+  <div class="view" id="autoView">
+    <div class="tabpane" id="atab-waiting"></div>
+    <div class="tabpane hidden" id="atab-activity"></div>
+    <div class="tabpane hidden" id="atab-watch"></div>
+    <div class="tabpane hidden" id="atab-schedule"></div>
+    <div class="tabpane hidden" id="atab-feedback"></div>
+  </div>
+<div class="view hidden" id="pasteView">
+<details class="manual" id="manualPane" open>
+<summary>Paste an invite yourself</summary>
 <main>
   <!-- LEFT: paste, then who it goes to -->
   <section>
@@ -200,6 +416,10 @@
     </div>
   </section>
 </main>
+</details>
+</div><!-- /pasteView -->
+</div><!-- /content -->
+</div><!-- /shell -->
 
 <div class="sentcover" id="sentCover"></div>
 <div class="sentbox" id="sentBox" role="alertdialog" aria-labelledby="sentHead">
@@ -701,12 +921,681 @@ function renderSettingsTab() {
     el('button', { onclick: () => act(async () => { await api('PUT', '/api/settings', { organiserName: n.value, replaceDomains: rd.value }); if (!edited.has('organiserName')) $('organiserName').value = n.value; }, 'Settings saved.') }, 'Save settings'));
 }
 
+
+// ==================== automatic mode (v2.0) ====================
+let autoTab = 'waiting';
+let autoSt = null;
+const TYPE_LABEL = { lookback: 'Looked back', postponed: 'Postponed', suggested: 'Suggestions', watching: 'Who\'s watched', sent: 'Sent', updated: 'Updated', cancelled: 'Cancelled', waiting: 'Needs your OK', skipped: 'Skipped', ignored: 'Ignored', error: 'Problem' };
+function fmtTime(iso) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  return d.toLocaleDateString('en-GB', { weekday: 'short' }) + ' ' + d.toLocaleDateString('en-GB').replace(/\//g, '-') + ', ' + d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+}
+const VIEW_TEXT = {
+  waiting: ['Needs your OK', 'Invites Nimantran isn\'t sure about, replies to invites and look-back finds. Nothing here is sent without your click.'],
+  activity: ['Activity', 'Everything Nimantran did, and how each item that waited for you ended. Kept for 30 days.'],
+  watch: ['Who\'s watched', 'Only these chats are read. Suggestions help you choose who to add.'],
+  schedule: ['Schedule', 'When Nimantran checks your watched chats.'],
+  feedback: ['Feedback', 'What you marked "not an invite", and invites Nimantran missed. Kept on this Mac; download it to share with whoever maintains Nimantran.'],
+  paste: ['Paste an invite', 'Paste a meeting message or drop a PDF or Word file, check the details, and send.'],
+};
+function setView(v) {
+  $('viewTitle').textContent = VIEW_TEXT[v][0];
+  $('viewSub').textContent = VIEW_TEXT[v][1];
+  $('autoView').classList.toggle('hidden', v === 'paste');
+  $('pasteView').classList.toggle('hidden', v !== 'paste');
+  $('autoActions').classList.toggle('hidden', v === 'paste');
+  if (v === 'paste') $('lookPane').classList.add('hidden');
+  $('navPaste').classList.toggle('on', v === 'paste');
+}
+$('navPaste').addEventListener('click', () => {
+  document.querySelectorAll('[data-atab]').forEach((b) => b.classList.remove('on'));
+  setView('paste'); $('manualPane').open = true; window.scrollTo(0, 0);
+});
+function showAutoTab(t) {
+  autoTab = t;
+  setView(t);
+  document.querySelectorAll('[data-atab]').forEach((b) => b.classList.toggle('on', b.dataset.atab === t));
+  ['waiting', 'activity', 'watch', 'schedule', 'feedback'].forEach((x) => $('atab-' + x).classList.toggle('hidden', x !== t));
+  ({ waiting: renderWaiting, activity: renderActivity, watch: renderWatch, schedule: renderSchedule, feedback: renderFeedback })[t]();
+}
+document.querySelectorAll('[data-atab]').forEach((b) => b.addEventListener('click', () => showAutoTab(b.dataset.atab)));
+
+async function autoLoad() {
+  try { autoSt = await api('GET', '/api/auto'); } catch (e) { $('autoStat').textContent = e.message; return; }
+  const st = autoSt;
+  $('autoOn').checked = st.enabled;
+  $('autoOnOff').className = 'onoff ' + (st.enabled ? 'on' : 'off');
+  $('autoOnOff').textContent = st.enabled ? '● ON' : '● OFF';
+  const parts = [];
+  if (!st.enabled) {
+    parts.push(st.hasRules ? 'Switch it on to start checking the chats in <b>Who\'s watched</b>.' : 'First choose who to watch in <b>Who\'s watched</b>, then switch it on.');
+  } else {
+    const wc = st.watchCounts;
+    // one fact per line: watching / next check / last check / what the last check did
+    parts.push(wc ? `Watching ${wc.groups} group${wc.groups === 1 ? '' : 's'} and ${wc.people} ${wc.people === 1 ? 'person' : 'people'}` : 'Watching your chosen chats');
+    if (st.nextRun) parts.push(`Next check: <b>${fmtTime(st.nextRun)}</b>`);
+    if (st.lastRun && st.lastResult) {
+      const r = st.lastResult;
+      parts.push(`Last check: ${fmtTime(st.lastRun)}${r.lookback ? ` (looked back ${r.lookback} day${r.lookback === 1 ? '' : 's'})` : ''}`);
+      parts.push(`Result: ${r.done} done, ${r.waiting} need your OK${r.skipped ? `, ${r.skipped} already in calendar` : ''}`);
+      if (r.health && r.health.warning) parts.push(`<span class="warnline">⚠ ${esc(r.health.warning)}</span>`);
+      if (r.read != null) parts.push(`Read ${r.read} new message${r.read === 1 ? '' : 's'}${r.chats ? ` in ${r.chats} chat${r.chats === 1 ? '' : 's'}` : ''}${r.held ? `; ${r.held} too new (under 5 min)` : ''}`);
+      if (st.followUp && Date.parse(st.followUp) > Date.now()) parts.push(`<b>Looking again at ${hhmm(st.followUp)}</b> for the newest message${r.held === 1 ? '' : 's'}`);
+    }
+  }
+  let html = parts.map((x) => `<div>${x}</div>`).join('');
+  if (st.enabled && st.trial) html += `<div style="margin-top:4px"><span class="badge trial">Trial until ${fmtTime(st.trialEnds)}: every invite waits for your OK</span></div>`;
+  $('autoStat').innerHTML = html;
+  status('autoMsg', st.lastError ? 'bad' : '', st.lastError ? 'Last check had a problem: ' + st.lastError : '');
+  $('waitCount').classList.toggle('hidden', !st.waiting);
+  $('waitCount').textContent = st.waiting;
+}
+$('autoOn').addEventListener('change', async () => {
+  const on = $('autoOn').checked;
+  if (on && autoSt && !autoSt.hasRules) {
+    $('autoOn').checked = false;
+    status('autoMsg', 'warn', 'Choose who to watch first, in "Who\'s watched".');
+    showAutoTab('watch'); return;
+  }
+  try { await api('PUT', '/api/auto', { enabled: on }); } catch (e) { status('autoMsg', 'bad', e.message); }
+  await autoLoad();
+  if (on) status('autoMsg', 'good', 'Automatic mode is on. For the first 3 days every invite it finds waits here for your OK.');
+});
+// ----- Look back: read the last few days again; everything found waits for your OK -----
+const setDays = (n) => { $('lookDays').value = n; document.querySelectorAll('#lookPane .qd').forEach((b) => b.classList.toggle('on', Number(b.dataset.days) === Number(n))); };
+$('lookBtn').addEventListener('click', () => { $('lookPane').classList.toggle('hidden'); setDays($('lookDays').value); });
+$('lookClose').addEventListener('click', () => $('lookPane').classList.add('hidden'));
+document.querySelectorAll('#lookPane .qd').forEach((b) => b.addEventListener('click', () => setDays(b.dataset.days)));
+$('lookDays').addEventListener('input', () => setDays($('lookDays').value));
+$('lookGo').addEventListener('click', async () => {
+  const days = Number($('lookDays').value);
+  if (!(days >= 1 && days <= 30)) { status('autoMsg', 'bad', 'Choose between 1 and 30 days.'); return; }
+  $('lookGo').disabled = true; status('autoMsg', 'info', `Reading the last ${days} day${days === 1 ? '' : 's'} of your watched chats…`);
+  try {
+    const r = (await api('POST', '/api/auto/run', { days, includePast: $('lookPast').checked })).result;
+    await autoLoad();
+    if (!r.error) {
+      const bits = [`${r.waiting} now waiting for your OK`, r.skipped && `${r.skipped} already in your calendar`, r.already && `${r.already} dealt with or waiting already`, r.past && `${r.past} already over (left out)`].filter(Boolean);
+      status('autoMsg', 'good', `Looked back ${days} day${days === 1 ? '' : 's'}: ${bits.join(', ')}.`);
+      $('lookPane').classList.add('hidden');
+    }
+    showAutoTab(r.waiting ? 'waiting' : autoTab);
+  } catch (e) { status('autoMsg', 'bad', e.message); }
+  $('lookGo').disabled = false;
+});
+
+$('runNow').addEventListener('click', async () => {
+  $('runNow').disabled = true; status('autoMsg', 'info', 'Checking your watched chats…');
+  try {
+    const r = (await api('POST', '/api/auto/run')).result;
+    await autoLoad();
+    if (!r.error) status('autoMsg', 'good', `Checked. Read ${r.read} new message${r.read === 1 ? '' : 's'}${r.chats ? ` in ${r.chats} chat${r.chats === 1 ? '' : 's'}` : ''}: ${r.done} done, ${r.waiting} need your OK${r.skipped ? `, ${r.skipped} already in your calendar` : ''}.`
+      + (r.held ? ` ${r.held} message${r.held === 1 ? ' is' : 's are'} under 5 minutes old: Nimantran looks again at ${hhmm(r.followUp)} by itself.` : ''));
+    showAutoTab(r.waiting ? 'waiting' : autoTab);
+  } catch (e) { status('autoMsg', 'bad', e.message); }
+  $('runNow').disabled = false;
+});
+
+// ----- Needs your OK -----
+// ----- small look helpers: avatars with initials, short dates -----
+const AV_COLOURS = ['#f06a6a', '#4573d2', '#3d8c63', '#e0a23b', '#8d6bd6', '#2fb5ac', '#d1395a', '#ef8a3c', '#aa62e3', '#5a9e48'];
+function avatar(name) {
+  const n = String(name || '?').replace(/[^\p{L}\s]/gu, ' ').trim();
+  const parts = n.split(/\s+/).filter(Boolean);
+  const ini = ((parts[0] || '?')[0] + (parts[1] ? parts[1][0] : '')).toUpperCase();
+  let h = 0; for (const ch of String(name || '')) h = (h * 31 + ch.codePointAt(0)) >>> 0;
+  return el('span', { class: 'av', style: `background:${AV_COLOURS[h % AV_COLOURS.length]}`, title: name || '' }, ini);
+}
+function fmtDay(ymd) {
+  if (!ymd) return '';
+  const [y, m, d] = ymd.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return dt.toLocaleDateString('en-GB', { weekday: 'short', timeZone: 'UTC' }) + ' ' + String(d).padStart(2, '0') + '-' + String(m).padStart(2, '0') + (y !== new Date().getFullYear() ? '-' + y : '');
+}
+function esc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function hhmm(iso) { return iso ? new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : ''; }
+function itemTitle(p) {
+  const m = p.meeting || {};
+  if (p.kind === 'reply') return String((p.target && p.target.title) || m.title || 'A meeting').replace(/^\s*postponed\s*[:\-–]\s*/i, '');
+  if (p.kind === 'cancel') return (p.cancelOf && p.cancelOf.title) || m.title || 'A cancellation';
+  return m.title || '(no title yet)';
+}
+function kindChip(p) {
+  if (p.kind === 'reply') return el('span', { class: 'badge ' + ({ update: 'updated', postpone: 'postponed', cancel: 'cancelled' }[p.intent] || 'waiting') },
+    (p.quoted ? { update: 'Reply · new time', postpone: 'Reply · postponed', cancel: 'Reply · cancelled' } : { update: 'New time', postpone: 'Postponed', cancel: 'Cancelled' })[p.intent] || 'Reply');
+  if (p.kind === 'cancel') return el('span', { class: 'badge cancelled' }, 'Cancellation');
+  if (p.lookback) return el('span', { class: 'badge lb' }, 'Look back');
+  if (p.trial) return el('span', { class: 'badge trial' }, 'Trial · ready');
+  return el('span', { class: 'badge waiting' }, 'Not sure');
+}
+
+// ----- Needs your OK: list on the left, the chosen item on the right -----
+let waitSel = null;
+async function renderWaiting() {
+  const pane = $('atab-waiting');
+  let items = [];
+  try { items = (await api('GET', '/api/pending')).items; } catch (e) { pane.replaceChildren(el('p', {}, e.message)); return; }
+  if (!items.length) {
+    pane.replaceChildren(el('div', { class: 'empty' }, el('div', { class: 'big' }, '✓'), el('h3', {}, "You're all caught up"),
+      el('p', {}, 'Invites Nimantran isn\'t sure about, replies to invites and look-back finds will appear here.', el('br'), 'Nothing here is ever sent without your click.'),
+      el('p', {}, el('button', { class: 'light', onclick: () => showAutoTab('activity') }, 'See what happened in Activity'))));
+    return;
+  }
+  items = items.slice().sort((a, b) => Date.parse(b.receivedAt || b.createdAt) - Date.parse(a.receivedAt || a.createdAt));
+  if (!items.some((p) => p.id === waitSel)) waitSel = items[0].id;
+  const sel = items.find((p) => p.id === waitSel);
+  const rows = items.map((p) => {
+    const m = p.meeting || {};
+    const sender = String(p.sender || p.chat || '').split(',')[0].trim();
+    const over = m.date && Date.parse(`${m.date}T${m.end || '23:59'}:00+05:30`) < Date.now();
+    return el('div', { class: 'irow' + (p.id === waitSel ? ' on' : ''), 'data-id': p.id, onclick: () => { waitSel = p.id; renderWaiting(); } },
+      avatar(sender),
+      el('div', { style: 'flex:1;min-width:0' },
+        el('div', { class: 'tt' }, itemTitle(p)),
+        el('div', { class: 'sub' }, [p.chat, sender !== p.chat ? sender : '', fmtTime(p.receivedAt)].filter(Boolean).join(' · ')),
+        el('div', { class: 'chips' }, kindChip(p),
+          m.date ? el('span', { class: 'badge ' + (over ? 'cancelled' : 'gone') }, (over ? 'Was ' : '') + fmtDay(m.date) + (m.start ? ' · ' + m.start : '')) : el('span', { class: 'badge gone' }, 'No date'),
+          (p.replies || []).length ? el('span', { class: 'badge postponed' }, `${p.replies.length} repl${p.replies.length === 1 ? 'y' : 'ies'}`) : '')));
+  });
+  const detail = el('div', { class: 'idetail' }, el('h2', { class: 'dt' }, itemTitle(sel)), waitCard(sel));
+  pane.replaceChildren(el('div', { class: 'inbox' },
+    el('div', { class: 'ilist' }, el('div', { class: 'ihead' }, `${items.length} waiting for you · newest first`), ...rows), detail));
+}
+function waitCard(p) {
+  const m = p.meeting || {};
+  const inp = (k, type = 'text') => { const i = el('input', { type, value: m[k] || '' }); i.dataset.k = k; return i; };
+  const f = (labelText, input) => el('div', {}, el('label', { class: 'f' }, labelText), input);
+  const box = el('div', { class: 'wait' });
+  const head = el('div', { class: 'meta' }, el('b', {}, p.chat), p.chatType === 'group' ? ` · sent by ${p.sender}` : '', ` · received ${fmtTime(p.receivedAt)}`,
+    p.trial ? ' ' : '', p.trial ? el('span', { class: 'badge trial' }, 'Trial') : '');
+  const why = el('div', { class: 'why' }, p.reason);
+  const orig = el('pre', {}, p.original || '');
+  const btns = el('div', { class: 'btns' });
+  const msg = el('div', { class: 'status' });
+  if (p.kind === 'reply') return replyCard(p, { head, why, btns, msg, box, inp, f });
+  if (p.kind === 'cancel') {
+    const c = p.cancelOf || {};
+    btns.append(el('button', { class: 'danger', onclick: () => decideWait(p, box, msg, {}) }, `Cancel "${c.title || m.title}"${c.when ? ' (' + c.when + ')' : ''}`),
+      el('button', { class: 'light', onclick: () => ignoreWait(p, box) }, 'Ignore'), notInviteBtn(p, box));
+    box.append(head, why, orig, btns, msg);
+    return box;
+  }
+  const desc = el('textarea', { rows: 3 }); desc.value = m.description || ''; desc.dataset.k = 'description';
+  const fields = el('div', {},
+    el('div', { class: 'grid' }, f('Title', inp('title')), f('Date', inp('date', 'date')), f('Start (IST)', inp('start', 'time')), f('End (IST)', inp('end', 'time'))),
+    el('div', { class: 'grid2' }, f('Venue', inp('venue')), f('Online meeting link', inp('link'))),
+    el('div', { class: 'grid2' }, f('Participants', inp('participants')), f('Description', desc)));
+  btns.append(el('button', { onclick: () => decideWait(p, box, msg, collect(box)) }, 'Send'),
+    el('button', { class: 'light', onclick: () => ignoreWait(p, box) }, 'Ignore'), notInviteBtn(p, box),
+    el('span', { class: 'muted', style: 'align-self:center' }, `Goes to My IDs from ${(autoSt && autoSt.sendFrom) || 'the "Send from" account'}`));
+  const replies = (p.replies || []).length ? el('div', { class: 'replies' }, el('b', {}, 'Replies since: '),
+    ...p.replies.map((r) => el('div', {}, `${r.sender} · ${fmtTime(r.at)}: `, el('i', {}, r.text), ' ', el('span', { class: 'badge waiting' }, INTENT_TEXT[r.intent] || '')))) : '';
+  box.append(head, why, orig, replies, fields, btns, msg);
+  return box;
+}
+const INTENT_TEXT = { update: 'new date or time', postpone: 'postponed', cancel: 'cancelled' };
+// a reply about a meeting already sent: new time, postponed or cancelled. Nothing is sent until you click.
+function replyCard(p, { head, why, btns, msg, box, inp, f }) {
+  const m = p.meeting || {};
+  const quote = p.quoted ? el('div', { class: 'quote' }, el('div', { class: 'muted' }, `Replying to ${p.quoted.sender || ''}${p.quoted.at ? ' · ' + fmtTime(p.quoted.at) : ''}`), p.quoted.text) : '';
+  const orig = el('pre', {}, p.original || '');
+  const pick = el('select', {}, el('option', { value: '' }, 'Pick the meeting…'),
+    ...(p.choices || []).map((c) => el('option', { value: c.uid }, `${c.title} · ${c.when}`)));
+  if (p.target && !(p.choices || []).some((c) => c.uid === p.target.uid)) pick.append(el('option', { value: p.target.uid }, `${p.target.title} · ${p.target.when}`));
+  pick.value = p.target ? p.target.uid : '';
+  const meetingRow = el('div', { class: 'grid2', style: 'margin:8px 0' }, f('Meeting this is about', pick), el('div', {}));
+  const go = (action) => decideReply(p, box, msg, action, pick);
+  let fields = '';
+  if (p.intent === 'update') {
+    const desc = el('textarea', { rows: 2 }); desc.value = m.description || ''; desc.dataset.k = 'description';
+    fields = el('div', {},
+      el('div', { class: 'grid' }, f('Title', inp('title')), f('New date', inp('date', 'date')), f('New start (IST)', inp('start', 'time')), f('New end (IST)', inp('end', 'time'))),
+      el('div', { class: 'grid2' }, f('Venue', inp('venue')), f('Online meeting link', inp('link'))));
+    btns.append(el('button', { onclick: () => go('send') }, 'Send the update'),
+      el('button', { class: 'light', onclick: () => go('postpone') }, 'Mark as postponed instead'));
+  } else if (p.intent === 'postpone') {
+    btns.append(el('button', { onclick: () => go('postpone') }, 'Mark as postponed'),
+      el('button', { class: 'danger', onclick: () => go('cancel') }, 'Cancel the invite'));
+  } else {
+    btns.append(el('button', { class: 'danger', onclick: () => go('cancel') }, 'Cancel the invite'),
+      el('button', { class: 'light', onclick: () => go('postpone') }, 'Mark as postponed instead'));
+  }
+  btns.append(el('button', { class: 'light', onclick: () => ignoreWait(p, box) }, 'Keep it as it is'), notInviteBtn(p, box),
+    el('span', { class: 'muted', style: 'align-self:center' }, 'Goes to the same people as the invite'));
+  const help = p.intent === 'cancel' ? '' : el('p', { class: 'muted', style: 'margin:4px 0 0' },
+    'Mark as postponed: the meeting stays at its old time, titled "POSTPONED: …", shown as free time, with no reminder. When a new time comes, the same invite moves.');
+  box.append(head, why, quote, orig, meetingRow, fields, btns, help, msg);
+  return box;
+}
+async function decideReply(p, box, msg, action, pick) {
+  if (!pick.value) { msg.className = 'status bad'; msg.textContent = 'Pick the meeting first.'; return; }
+  if (action === 'cancel' && !confirm('Cancel this meeting for everyone the invite went to?')) return;
+  try {
+    msg.className = 'status info'; msg.textContent = 'Sending…';
+    const r = await api('POST', '/api/pending/' + p.id, { action, target: pick.value, meeting: action === 'send' ? collect(box) : undefined });
+    if (!r.done) throw new Error(r.message || 'Not sent');
+    msg.className = 'status good'; msg.textContent = r.message || 'Done.';
+    setTimeout(async () => { await autoLoad(); renderWaiting(); }, 1200);
+  } catch (e) { msg.className = 'status bad'; msg.textContent = e.message; }
+}
+function collect(box) { const o = {}; box.querySelectorAll('[data-k]').forEach((i) => { o[i.dataset.k] = i.value; }); return o; }
+async function decideWait(p, box, msg, meeting, updateChoice) {
+  try {
+    msg.className = 'status info'; msg.textContent = 'Sending…';
+    let r = await api('POST', '/api/pending/' + p.id, { action: 'send', meeting, updateChoice });
+    if (r.possibleUpdate) {
+      const choice = await askUpdate(r.possibleUpdate);
+      if (!choice) { msg.className = 'status warn'; msg.textContent = 'Not sent.'; return; }
+      return decideWait(p, box, msg, meeting, choice);
+    }
+    if (!r.done) throw new Error(r.message || 'Not sent');
+    showSent(Boolean(r.review), { title: r.title || meeting.title }, (autoSt && autoSt.myIds) || [], autoSt && autoSt.sendFrom, Boolean(r.updated), r);
+    if (r.cancelled) $('sentHead').textContent = 'Meeting cancelled';
+    await autoLoad(); renderWaiting();
+  } catch (e) { msg.className = 'status bad'; msg.textContent = e.message; }
+}
+// ----- feedback: "this should not have been picked up" -----
+const NOT_INVITE_REASONS = ['An announcement or circular', 'Chat or a reply', 'A deadline or task', 'Something else'];
+function notInviteBtn(p, box) {
+  return el('button', { class: 'light fbbtn', title: 'This should not have been picked up: tell Nimantran', onclick: () => notInviteForm(p, box) }, '👎 Not an invite');
+}
+function notInviteForm(p, box) {
+  if (box.querySelector('.fbform')) return;
+  let reason = '';
+  const chips = el('div', { class: 'afilter', style: 'margin:6px 0' }, ...NOT_INVITE_REASONS.map((r) => {
+    const b = el('button', { onclick: () => { reason = reason === r ? '' : r; chips.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x.textContent === reason)); } }, r);
+    return b;
+  }));
+  const note = el('input', { type: 'text', placeholder: 'Anything to add? (optional)' });
+  const suppress = el('input', { type: 'checkbox' }); suppress.checked = true;
+  const msg = el('div', { class: 'status' });
+  const form = el('div', { class: 'fbform' },
+    el('b', {}, 'Not an invite: why? '), el('span', { class: 'muted' }, '(optional)'), chips, note,
+    el('label', { class: 'check', style: 'margin:8px 0' }, suppress, " Don't ask about messages like this again"),
+    el('div', { class: 'btns' },
+      el('button', { onclick: async () => {
+        try {
+          const r = await api('POST', '/api/pending/' + p.id, { action: 'notInvite', reason, note: note.value, suppress: suppress.checked });
+          if (!r.done) throw new Error(r.message || 'Not saved');
+          msg.className = 'status good'; msg.textContent = 'Thanks. Saved in Feedback.';
+          setTimeout(async () => { await autoLoad(); renderWaiting(); }, 700);
+        } catch (e) { msg.className = 'status bad'; msg.textContent = e.message; }
+      } }, 'Save feedback'),
+      el('button', { class: 'light', onclick: () => form.remove() }, 'Back')),
+    el('p', { class: 'muted', style: 'margin:6px 0 0' }, 'It leaves Needs your OK and nothing is sent. Kept on this Mac only, in Feedback (where you can undo it).'), msg);
+  box.append(form);
+  form.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+async function ignoreWait(p) {
+  if (!confirm('Ignore this? Nothing will be sent. It stays in Activity for 30 days.')) return;
+  await api('POST', '/api/pending/' + p.id, { action: 'ignore' });
+  await autoLoad(); renderWaiting();
+}
+
+// ----- Activity -----
+// ----- Activity: grouped by day, each waiting item shows how it ended -----
+let actFilter = 'all';
+const ACT_ICON = { sent: ['✓', '#3d8c63', '#e5f4ec'], updated: ['↻', '#2b55ad', '#eef3fd'], cancelled: ['✕', '#d1395a', '#fde8ec'], postponed: ['⏸', '#5b3fae', '#efe9fb'],
+  waiting: ['●', '#c47a12', '#fdf1dc'], ignored: ['–', '#6d6e6f', '#f1f0ef'], skipped: ['=', '#6d6e6f', '#f1f0ef'], error: ['!', '#d1395a', '#fde8ec'],
+  lookback: ['⟲', '#2b55ad', '#eef3fd'], suggested: ['✚', '#18786c', '#e3f5f3'], watching: ['◉', '#18786c', '#e3f5f3'] };
+const OUTCOME_LABEL = { notinvite: 'Marked not an invite', sent: 'Sent', updated: 'Update sent', cancelled: 'Cancelled', postponed: 'Marked postponed', ignored: 'Ignored by you' };
+const ACT_FILTERS = [['all', 'All'], ['done', 'Sent & changed'], ['waiting', 'Waited for you'], ['other', 'Skipped & other']];
+const inFilter = (a) => actFilter === 'all' || (actFilter === 'done' ? ['sent', 'updated', 'cancelled', 'postponed'].includes(a.type)
+  : actFilter === 'waiting' ? a.type === 'waiting' : !['sent', 'updated', 'cancelled', 'postponed', 'waiting'].includes(a.type));
+function dayLabel(iso) {
+  const d = new Date(iso), t = new Date();
+  const key = (x) => x.toDateString();
+  if (key(d) === key(t)) return 'Today';
+  const y = new Date(t); y.setDate(t.getDate() - 1);
+  if (key(d) === key(y)) return 'Yesterday';
+  return fmtTime(iso).split(',')[0];
+}
+async function renderActivity() {
+  const pane = $('atab-activity');
+  const all = (await api('GET', '/api/activity')).items;
+  if (!all.length) { pane.replaceChildren(el('div', { class: 'empty' }, el('div', { class: 'big', style: 'background:#eef3fd;color:#2b55ad' }, '≡'), el('h3', {}, 'Nothing yet'), el('p', {}, 'Everything Nimantran sends, updates, cancels or asks you about shows here, kept for 30 days.'))); return; }
+  const filters = el('div', { class: 'afilter' }, ...ACT_FILTERS.map(([k, label]) => el('button', { class: actFilter === k ? 'on' : '', onclick: () => { actFilter = k; renderActivity(); } },
+    `${label} (${all.filter((a) => { const f = actFilter; actFilter = k; const r = inFilter(a); actFilter = f; return r; }).length})`)));
+  const items = all.filter(inFilter);
+  const out = [filters];
+  let day = null;
+  for (const a of items) {
+    const dl = dayLabel(a.at);
+    if (dl !== day) { out.push(el('div', { class: 'day' }, dl)); day = dl; }
+    const [ic, fg, bg] = ACT_ICON[a.type] || ['•', '#6d6e6f', '#f1f0ef'];
+    let right;
+    if (a.type === 'waiting') {
+      right = a.open
+        ? el('span', { class: 'badge waiting open', style: 'cursor:pointer', onclick: () => { waitSel = a.pendingId; showAutoTab('waiting'); } }, 'Still waiting · Open →')
+        : a.outcome && a.outcome !== 'gone'
+          ? el('span', { class: 'badge ' + a.outcome }, `→ ${OUTCOME_LABEL[a.outcome] || a.outcome}${a.outcomeAt ? ' · ' + hhmm(a.outcomeAt) : ''}`)
+          : el('span', { class: 'badge gone' }, 'No longer waiting');
+    }
+    const label = a.type === 'waiting' ? (a.open ? 'Needs your OK' : 'Waited for your OK') : (TYPE_LABEL[a.type] || a.type);
+    const from = [a.chat, a.sender && a.sender !== a.chat ? a.sender : ''].filter(Boolean).join(' · ');
+    const renamed = a.type === 'waiting' && a.outcomeTitle && a.outcomeTitle !== a.title ? ` (sent as "${a.outcomeTitle}")` : '';
+    out.push(el('div', { class: 'arow' },
+      el('div', { class: 'ico', style: `color:${fg};background:${bg}` }, ic),
+      el('div', { style: 'min-width:0' },
+        el('div', {}, el('span', { class: 'tt' }, (a.title || label) + renamed), a.when ? el('span', { class: 'muted' }, '  ·  ' + a.when) : ''),
+        el('div', { class: 'sub' }, [label, from].filter(Boolean).join(' · ')),
+        a.detail ? el('div', { class: 'det' }, a.detail) : ''),
+      el('div', { class: 'rt' }, hhmm(a.at), right || '')));
+  }
+  if (!items.length) out.push(el('p', { class: 'muted' }, 'Nothing of this kind in the last 30 days.'));
+  pane.replaceChildren(...out);
+}
+
+// ----- Feedback: "not an invite" (with undo), report a missed invite, download -----
+async function renderFeedback() {
+  const pane = $('atab-feedback');
+  const items = (await api('GET', '/api/feedback')).items || [];
+  const notInv = items.filter((x) => x.kind === 'not-invite');
+  const missed = items.filter((x) => x.kind === 'missed');
+  const first = (t) => String(t || '').split('\n').map((x) => x.trim()).filter(Boolean).slice(0, 2).join(' · ').slice(0, 160);
+  const row = (x, extra) => el('div', { class: 'arow' },
+    el('div', { class: 'ico', style: x.kind === 'missed' ? 'color:#c47a12;background:#fdf1dc' : 'color:#6d6e6f;background:#f1f0ef' }, x.kind === 'missed' ? '!' : '👎'),
+    el('div', { style: 'min-width:0' }, el('div', { class: 'tt' }, first(x.text) || '(empty)'),
+      el('div', { class: 'sub' }, [x.reason, x.chat, x.sender].filter(Boolean).join(' · ') || ' '),
+      x.note ? el('div', { class: 'det' }, x.note) : '', x.why ? el('div', { class: 'det muted' }, 'Nimantran said: ' + x.why) : ''),
+    el('div', { class: 'rt' }, fmtTime(x.at), extra));
+  // report a missed invite
+  const txt = el('textarea', { rows: 6, placeholder: 'Paste a WhatsApp message that should have become an invite (or waited for your OK)…' });
+  const recv = el('input', { type: 'date' }); recv.value = new Date().toISOString().slice(0, 10);
+  const out = el('div', {});
+  const check = async () => {
+    if (!txt.value.trim()) return;
+    const r = await api('POST', '/api/feedback/check', { text: txt.value, received: recv.value });
+    const label = { sure: '✓ Would be sent on its own', unsure: '● Would wait in Needs your OK', ignore: '– Would be ignored', update: '✓ Read as a schedule update' }[r.verdict] || r.verdict;
+    const m = r.meeting || {};
+    out.replaceChildren(el('div', { class: 'status ' + (r.verdict === 'ignore' ? 'bad' : 'good'), style: 'display:block' }, `${label}: ${r.reason}`),
+      r.meeting ? el('p', { class: 'muted' }, `Read as: ${m.title || '(no title)'} · ${m.date || 'no date'} · ${m.start ? m.start + (m.end ? '–' + m.end : '') : 'no time'}${m.venue ? ' · ' + m.venue : ''}`) : '',
+      el('div', { class: 'btns' }, el('button', { onclick: async () => {
+        await api('POST', '/api/feedback/missed', { text: txt.value, why: `${label}: ${r.reason}` });
+        txt.value = ''; out.replaceChildren(el('div', { class: 'status good', style: 'display:block' }, 'Saved in Feedback. Download it to share, so this case gets fixed and tested.'));
+        renderFeedbackList();
+      } }, 'Save as a missed invite')));
+  };
+  const listBox = el('div', {});
+  const renderFeedbackList = async () => {
+    const all = (await api('GET', '/api/feedback')).items || [];
+    const ni = all.filter((x) => x.kind === 'not-invite'), mi = all.filter((x) => x.kind === 'missed');
+    if ($('fbCounts')) $('fbCounts').textContent = `${ni.length} marked "not an invite" · ${mi.length} reported as missed`;
+    listBox.replaceChildren(
+      el('div', { class: 'day' }, `Marked "not an invite" (${ni.length})`),
+      ni.length ? el('div', {}, ...ni.map((x) => row(x, x.suppress
+        ? el('button', { class: 'light', title: 'Messages like this will be asked about again', onclick: async () => { await api('DELETE', '/api/feedback/' + x.id); renderFeedbackList(); } }, 'Undo')
+        : el('span', { class: 'badge gone' }, 'feedback only')))) : el('p', { class: 'muted' }, 'Nothing yet. In Needs your OK, click 👎 Not an invite on anything that should not have been picked up.'),
+      el('div', { class: 'day' }, `Reported as missed (${mi.length})`),
+      mi.length ? el('div', {}, ...mi.map((x) => row(x, el('button', { class: 'light', onclick: async () => { await api('DELETE', '/api/feedback/' + x.id); renderFeedbackList(); } }, 'Remove')))) : el('p', { class: 'muted' }, 'Nothing yet.'));
+  };
+  pane.replaceChildren(
+    el('div', { style: 'display:flex;gap:10px;align-items:center;margin-bottom:6px' },
+      el('div', { style: 'flex:1' }, el('b', { id: 'fbCounts' }, `${notInv.length} marked "not an invite" · ${missed.length} reported as missed`)),
+      el('a', { href: '/api/feedback/export', class: 'btnlink', download: 'nimantran-feedback.txt' }, '⬇ Download feedback (.txt)')),
+    el('p', { class: 'muted', style: 'margin-top:0' }, 'The download holds the message text: check it before sharing, as it may hold names or unpublished details.'),
+    el('div', { class: 'card', style: 'margin:12px 0 4px' },
+      el('h2', {}, 'Report a missed invite'),
+      el('p', { class: 'muted', style: 'margin:0 0 6px' }, 'Paste a message that should have been picked up. See how Nimantran reads it now, then save it.'),
+      txt, el('div', { class: 'recv' }, el('span', {}, 'Message received'), recv, el('button', { class: 'light', onclick: check }, 'Check how Nimantran reads it')), out),
+    listBox);
+  renderFeedbackList();
+}
+
+// ----- Who's watched (v2.1): the watched list is only what you approved; suggestions help -----
+let wview = 'people', wsearch = '', wlist = null;
+const STATUS = { watched: ['✓', 'watched', 'sent'], new: ['✚', 'not watched yet', 'waiting'], nochat: ['⚠', 'no chat with you yet', 'error'] };
+const pill = (st) => el('span', { class: 'badge ' + STATUS[st][2], title: STATUS[st][1] }, STATUS[st][0] + ' ' + STATUS[st][1]);
+const wbtn = (label, onclick, cls = 'light') => el('button', { class: cls, onclick }, label);
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+async function wpost(url, body) { return api('POST', url, body); }
+const wtitle = (t) => el('h3', { style: 'margin:6px 0 10px' }, t);
+const wback = () => wbtn('← Back to the list', renderWatch);
+const wbad = (m) => el('div', { class: 'status bad', style: 'display:block' }, m);
+
+// a list of tickable rows with a live "Add n" / "Remove n" button
+function tickList(items, row, { action, actionLabel, preTicked = () => false, locked = () => false }) {
+  const ticks = new Map();
+  const btn = el('button', {}, '');
+  const count = () => { const n = [...ticks.values()].filter(({ cb, it }) => cb.checked && !locked(it)).length; btn.textContent = actionLabel(n); btn.disabled = !n; };
+  const rows = items.map((it) => {
+    const cb = el('input', { type: 'checkbox' }); cb.checked = locked(it) || preTicked(it); cb.disabled = locked(it);
+    cb.addEventListener('change', count); ticks.set(it.jid, { cb, it });
+    return el('label', { class: 'chatrow' }, cb, ...row(it));
+  });
+  const setAll = (v) => { ticks.forEach(({ cb, it }) => { if (!locked(it)) cb.checked = v; }); count(); };
+  btn.onclick = () => action([...ticks.values()].filter(({ cb, it }) => cb.checked && !locked(it)).map(({ it }) => it));
+  count();
+  return { list: el('div', { class: 'chatlist' }, ...rows), btn, all: el('span', {}, wbtn('Tick all', () => setAll(true)), ' ', wbtn('Untick all', () => setAll(false))), ticked: () => [...ticks.values()].filter(({ cb, it }) => cb.checked && !locked(it)).map(({ it }) => it) };
+}
+
+async function renderWatch() {
+  const pane = $('atab-watch');
+  pane.replaceChildren(el('p', { class: 'muted' }, 'Reading your WhatsApp chat list…'));
+  let r;
+  try { r = await api('GET', '/api/watch'); } catch (e) { pane.replaceChildren(el('p', {}, e.message)); return; }
+  if (!r.ok) { pane.replaceChildren(wbad(r.message), el('p', {}, wbtn('Try again', renderWatch), '  Until this works, use "Paste an invite yourself" below.')); return; }
+  wlist = r;
+  const c = r.counts;
+  const head = el('div', { style: 'display:flex;flex-wrap:wrap;align-items:center;gap:10px' },
+    el('div', { style: 'flex:1 1 320px' }, el('b', { style: 'font-size:16px' }, `Watching ${plural(c.groups, 'group', 'groups')} and ${plural(c.people, 'person', 'people')}`),
+      c.suggested ? el('span', { class: 'badge waiting', style: 'margin-left:8px;cursor:pointer', onclick: () => { wview = 'suggested'; renderWatchView(); } }, `✚ ${c.suggested} suggested`) : '',
+      c.unlinked ? el('span', { class: 'badge error', style: 'margin-left:8px;cursor:pointer', onclick: () => { wview = 'nochat'; renderWatchView(); } }, `⚠ ${c.unlinked} with no chat yet`) : ''),
+    el('div', { style: 'display:flex;flex-wrap:wrap;gap:6px' }, wbtn('+ Search and add chats', byHand, ''), wbtn('+ Add from a group\'s members', () => fromGroup()), wbtn('Suggest from a person', () => suggestWizard())));
+  const views = [['groups', `Watched groups (${r.groups.length})`], ['people', `Watched people (${r.people.length})`], ['suggested', `Suggested (${c.suggested})`], ['nochat', `No chat yet (${r.unlinked.length})`], ['sources', `Suggesting from (${r.sources.length})`]];
+  const seg = el('div', { class: 'tabs', style: 'margin-top:12px' }, ...views.map(([k, label]) => el('button', { 'data-wv': k, onclick: () => { wview = k; renderWatchView(); } }, label)));
+  const search = el('input', { type: 'text', placeholder: 'Search this list by name or group…', value: wsearch });
+  search.addEventListener('input', () => { wsearch = search.value; renderWatchView(); });
+  pane.replaceChildren(el('p', { class: 'muted', style: 'margin-top:0' }, 'Only the chats in your watched list are read: nothing joins it unless you add it, and you can remove anything. Suggestions are only suggestions.'),
+    head, seg, el('div', { style: 'margin:8px 0' }, search), el('div', { id: 'wview' }));
+  renderWatchView();
+}
+function renderWatchView() {
+  const box = $('wview'); if (!box || !wlist) return;
+  document.querySelectorAll('#atab-watch [data-wv]').forEach((b) => b.classList.toggle('on', b.dataset.wv === wview));
+  const q = wsearch.toLowerCase();
+  const match = (...t) => !q || t.flat().join(' ').toLowerCase().includes(q);
+  const empty = (t) => el('p', { class: 'muted' }, q ? 'Nothing matches.' : t);
+  const refresh = async () => { await renderWatch(); autoLoad(); };
+  const removeBtn = (items) => wbtn(`✕ Remove ${items.length > 1 ? items.length + ' ticked' : ''}`.trim(), async () => { await wpost('/api/watch/remove', { jids: items.map((x) => x.jid) }); refresh(); }, 'danger');
+  if (wview === 'groups' || wview === 'people') {
+    const list = wview === 'groups' ? wlist.groups.filter((g) => match(g.name, g.via || '')) : wlist.people.filter((p) => match(p.name, p.groups, p.via || ''));
+    if (!list.length) { box.replaceChildren(empty(wview === 'groups' ? 'No groups yet. Add some with the buttons above, or from Suggested.' : 'No people yet. Add some with the buttons above, or from Suggested.')); return; }
+    const t = tickList(list, (it) => wview === 'groups'
+      ? [el('span', {}, el('b', {}, it.name)), it.count != null ? el('span', { class: 'badge' }, `${it.count} members`) : '', el('span', { class: 't' }, it.via || ''),
+        wbtn('Members…', (e) => { e.preventDefault(); fromGroup(it); })]
+      : [el('span', {}, el('b', {}, it.name)), it.linked ? '' : pill('nochat'), el('span', { class: 't' }, [it.groups.length ? 'in ' + it.groups.join(', ') : '', it.via].filter(Boolean).join(' · '))],
+    { action: async (items) => { if (!confirm(`Stop watching ${items.length === 1 ? items[0].name : items.length + ' chats'}? Its messages won't be read any more.`)) return; await wpost('/api/watch/remove', { jids: items.map((x) => x.jid) }); refresh(); },
+      actionLabel: (n) => (n ? `✕ Remove ${plural(n, 'ticked chat', 'ticked chats')}` : '✕ Remove ticked') });
+    t.btn.className = 'danger';
+    box.replaceChildren(el('p', { class: 'muted', style: 'margin:0 0 6px' }, wview === 'groups' ? 'Every message in these groups is read, whoever sends it.' : 'Your direct chats with these people are read.'), t.list, el('div', { style: 'margin-top:8px;display:flex;gap:8px' }, t.btn, t.all));
+  }
+  if (wview === 'suggested') {
+    const sg = wlist.suggested.groups.filter((g) => match(g.name, g.why)), sp = wlist.suggested.people.filter((p) => match(p.name, p.groups, p.why));
+    if (!wlist.sources.length) { box.replaceChildren(el('p', {}, 'Click ', el('b', {}, 'Suggest from a person'), ' and pick someone, for example your senior. The groups you share with them, and the people in those groups, then show up here as suggestions. Nothing is watched until you add it.')); return; }
+    if (!sg.length && !sp.length) { box.replaceChildren(empty('No suggestions: everything suggested is already watched.')); return; }
+    const add = async (items) => { await wpost('/api/watch/add', { chats: items.map((x) => ({ jid: x.jid, name: x.name, type: x.count != null ? 'group' : 'contact' })), via: 'Added from suggestions' }); refresh(); };
+    const all = [...sg, ...sp];
+    const t = tickList(all, (it) => [el('span', {}, el('b', {}, it.name)), el('span', { class: 'badge' }, it.count != null ? `Group · ${it.count} members` : 'Person'),
+      it.count == null && !it.hasChat ? pill('nochat') : '', el('span', { class: 't' }, [it.groups && it.groups.length ? 'in ' + it.groups.join(', ') : '', it.why.join(' · ')].filter(Boolean).join(' · '))],
+    { action: add, actionLabel: (n) => (n ? `✚ Add ${plural(n, 'ticked chat', 'ticked chats')} to the watched list` : '✚ Add ticked to the watched list') });
+    box.replaceChildren(el('p', { class: 'muted', style: 'margin:0 0 6px' }, `${plural(sg.length, 'group', 'groups')} and ${plural(sp.length, 'person', 'people')} suggested from the people in "Suggesting from". Anyone you leave here, or removed before, simply stays suggested and is not read.`),
+      t.list, el('div', { style: 'margin-top:8px;display:flex;gap:8px' }, t.btn, t.all));
+  }
+  if (wview === 'nochat') {
+    const opts = (wlist.phoneChats || []).map((c) => el('option', { value: c.jid }, c.name));
+    const list = wlist.unlinked.filter((p) => match(p.name, p.groups));
+    box.replaceChildren(el('p', { class: 'muted', style: 'margin-top:0' }, `${plural(wlist.unlinked.length, 'watched person has', 'watched people have')} no chat with you under the ID WhatsApp uses for them. If they send you a direct message, it will be read. If you have an OLDER direct chat with one of them (stored by phone number), pick it to link it, so that chat is read too.`),
+      list.length ? el('table', { class: 'act' }, el('thead', {}, el('tr', {}, el('th', {}, 'Person'), el('th', {}, 'In watched groups'), el('th', {}, 'Link to your older chat'), el('th', {}, ''))),
+        el('tbody', {}, ...list.map((p) => {
+          const sel = el('select', {}, el('option', { value: '' }, 'Choose a chat…'), ...opts.map((o) => o.cloneNode(true)));
+          return el('tr', {}, el('td', {}, el('b', {}, p.name)), el('td', { class: 'muted' }, p.groups.join(', ')),
+            el('td', { style: 'white-space:nowrap' }, sel, ' ', wbtn('Link', async () => { if (!sel.value) return; await wpost('/api/watch/link', { memberJid: p.jid, chatJid: sel.value }); renderWatch(); })),
+            el('td', {}, removeBtn([p])));
+        }))) : empty('Everyone watched has a chat with you.'));
+  }
+  if (wview === 'sources') {
+    const list = wlist.sources.filter((x) => match(x.name));
+    box.replaceChildren(el('p', { class: 'muted', style: 'margin-top:0' }, 'Suggestions come from these people: the groups you share with them, and the people in those groups. As their groups change, the suggestions change. This list never adds anything to the watched list by itself.'),
+      list.length ? el('table', { class: 'act' }, el('tbody', {}, ...list.map((x) => el('tr', {},
+        el('td', {}, el('b', {}, x.name), x.pickedGroups ? el('div', { class: 'muted' }, 'Older chat stored by number: groups picked by you') : ''),
+        el('td', {}, plural(x.groups, 'shared group', 'shared groups')),
+        el('td', { style: 'text-align:right;white-space:nowrap' }, wbtn('See suggestions', () => suggestWizard({ jid: x.jid, name: x.name })), ' ',
+          wbtn('✕ Stop suggesting', async () => { await wpost('/api/watch/source/remove', { jid: x.jid }); renderWatch(); }, 'danger')))))) : empty('Nobody yet. Click "Suggest from a person".'));
+  }
+}
+
+// Suggest from a person: 1) pick the person 2) groups you share with them 3) everyone in those groups. You tick what to add.
+async function suggestWizard(start) {
+  const pane = $('atab-watch');
+  const step1 = async () => {
+    const chats = (await api('GET', '/api/wa/chats')).chats || [];
+    const people = chats.filter((c) => c.type === 'contact');
+    const s = el('input', { type: 'text', placeholder: 'Search your contacts…' });
+    const list = el('div', { class: 'chatlist' });
+    const draw = () => {
+      const q = s.value.toLowerCase();
+      list.replaceChildren(...people.filter((c) => !q || c.name.toLowerCase().includes(q)).slice(0, 300).map((c) =>
+        el('div', { class: 'chatrow', onclick: () => step2(c) }, el('span', {}, c.name), el('span', { class: 't' }, c.lastAt ? 'last message ' + fmtTime(c.lastAt) : ''))));
+    };
+    s.addEventListener('input', draw);
+    pane.replaceChildren(wback(), wtitle('Suggest from a person: 1 · Pick the person'),
+      el('p', { class: 'muted', style: 'margin-top:0' }, 'For example your senior. You will see the groups you share with them and everyone in those groups, and choose what to watch.'), s, list);
+    draw(); s.focus();
+  };
+  const step2 = async (person, picked) => {
+    pane.replaceChildren(wback(), el('p', { class: 'muted' }, `Finding the groups you share with ${person.name}…`));
+    const pv = await wpost('/api/watch/preview', { jid: person.jid, groups: picked });
+    if (!pv.ok) { pane.replaceChildren(wback(), wbad(pv.message)); return; }
+    if (pv.pickGroups) return pickGroups(person, pv);
+    const t = tickList(pv.groups, (g) => [el('span', {}, el('b', {}, g.name)), el('span', { class: 'badge' }, `${g.count} members`), pill(g.status)],
+      { locked: (g) => g.status === 'watched', action: () => {}, actionLabel: (n) => '' });
+    pane.replaceChildren(wback(), wtitle(`${pv.person.name}: 2 · Groups you share (${pv.groups.length})`),
+      pv.groups.length ? el('p', { class: 'muted', style: 'margin-top:0' }, 'Tick the groups to watch. Every message in a watched group is read. Untick all if you only want some of the people (next step).') : el('p', {}, `No shared groups found for ${pv.person.name}.`),
+      pv.groups.length ? t.all : '', t.list,
+      el('div', { style: 'margin-top:10px' }, wbtn('Next: see everyone in these groups →', () => step3(pv, t.ticked(), picked), '')));
+  };
+  const pickGroups = (person, pv) => {
+    const t = tickList(pv.allGroups, (g) => [el('span', {}, g.name), el('span', { class: 't' }, `${g.count} members`)], { action: (gs) => step2(person, gs.map((g) => g.jid)), actionLabel: (n) => `Next → (${plural(n, 'group', 'groups')})` });
+    const s = el('input', { type: 'text', placeholder: 'Search your groups…' });
+    s.addEventListener('input', () => { const q = s.value.toLowerCase(); t.list.querySelectorAll('.chatrow').forEach((r) => { r.style.display = !q || r.textContent.toLowerCase().includes(q) ? '' : 'none'; }); });
+    pane.replaceChildren(wback(), wtitle(`${person.name}: 2 · Pick their groups`),
+      el('p', { class: 'muted', style: 'margin-top:0' }, `Your chat with ${person.name} is an older one stored by phone number, so WhatsApp can't tell which groups they're in. Tick the groups you share with them.`),
+      s, t.list, el('div', { style: 'margin-top:10px' }, t.btn));
+  };
+  const step3 = (pv, groupsToAdd, picked) => {
+    const people = new Map();
+    const me = pv.person;
+    people.set(me.jid, { jid: me.jid, name: me.name, status: me.status, groups: [] });
+    for (const g of pv.groups) for (const m of g.members) {
+      const e = people.get(m.jid) || { ...m, groups: [] }; if (!e.groups.includes(g.name)) e.groups.push(g.name); people.set(m.jid, e);
+    }
+    const list = [...people.values()].sort((a, b) => (a.jid === me.jid ? -1 : b.jid === me.jid ? 1 : a.name.localeCompare(b.name)));
+    const n = { watched: 0, new: 0, nochat: 0 }; list.forEach((m) => { n[m.status]++; });
+    const keep = el('input', { type: 'checkbox', checked: true });
+    const t = tickList(list, (m) => [el('span', {}, m.jid === me.jid ? el('b', {}, m.name) : m.name), pill(m.status), el('span', { class: 't' }, m.groups.join(', '))], {
+      locked: (m) => m.status === 'watched',
+      action: async (ms) => {
+        const chats = [...groupsToAdd.map((g) => ({ jid: g.jid, name: g.name, type: 'group' })), ...ms.map((m) => ({ jid: m.jid, name: m.name, type: 'contact' }))];
+        if (chats.length) await wpost('/api/watch/add', { chats, via: `Suggested from ${me.name}` });
+        if (keep.checked) await wpost('/api/watch/source', { jid: me.jid, name: me.name, groups: picked });
+        wview = ms.length || !groupsToAdd.length ? 'people' : 'groups';
+        await renderWatch(); await autoLoad();
+        status('autoMsg', 'good', `Added ${plural(groupsToAdd.length, 'group', 'groups')} and ${plural(ms.length, 'person', 'people')} to the watched list.` + (keep.checked ? ` Others from ${me.name} stay under Suggested.` : ''));
+      },
+      actionLabel: (k) => `✚ Add ${plural(groupsToAdd.length, 'group', 'groups')} and ${plural(k, 'person', 'people')} to the watched list`,
+    });
+    t.btn.disabled = false; t.list.addEventListener('change', () => { t.btn.disabled = false; });
+    pane.replaceChildren(wback(), wtitle(`${me.name}: 3 · Everyone in those groups`),
+      el('p', {}, el('b', {}, plural(list.length, 'person', 'people')), ` in ${plural(pv.groups.length, 'shared group', 'shared groups')}: `, pill('watched'), ` ${n.watched}  `, pill('new'), ` ${n.new}  `, pill('nochat'), ` ${n.nochat}`),
+      el('p', { class: 'muted', style: 'margin-top:0' }, 'Tick the people to watch (their direct chats with you are read). ⚠ means WhatsApp has no chat with you under their ID yet: if they message you later, it will be read.'),
+      t.all, t.list,
+      el('label', { class: 'check', style: 'margin:10px 0' }, keep, ` Keep suggesting from ${me.name}: anyone not added stays under Suggested, and new groups and members show up there too`),
+      el('div', { style: 'display:flex;gap:8px' }, t.btn, wbtn('Cancel', renderWatch)));
+  };
+  if (start) step2(start); else step1();
+}
+
+// Add from a group's members: pick a group, tick people (and the group itself if you like)
+async function fromGroup(group) {
+  const pane = $('atab-watch');
+  if (!group || !group.jid) {
+    pane.replaceChildren(wback(), el('p', { class: 'muted' }, 'Reading your groups…'));
+    const r = await api('GET', '/api/wa/groups');
+    if (!r.ok) { pane.replaceChildren(wback(), wbad(r.message)); return; }
+    const s = el('input', { type: 'text', placeholder: 'Search your groups…' });
+    const list = el('div', { class: 'chatlist' });
+    const draw = () => { const q = s.value.toLowerCase(); list.replaceChildren(...r.groups.filter((g) => !q || g.name.toLowerCase().includes(q)).slice(0, 400).map((g) => el('div', { class: 'chatrow', onclick: () => fromGroup(g) }, el('span', {}, g.name), el('span', { class: 't' }, `${g.count} members`)))); };
+    s.addEventListener('input', draw);
+    pane.replaceChildren(wback(), wtitle('Add from a group\'s members: pick the group'), s, list); draw(); s.focus();
+    return;
+  }
+  pane.replaceChildren(wback(), el('p', { class: 'muted' }, `Reading the members of ${group.name}…`));
+  const r = await wpost('/api/watch/members', { group: group.jid });
+  if (!r.ok || !r.group) { pane.replaceChildren(wback(), wbad(r.message || 'Group not found.')); return; }
+  const g = r.group;
+  const watchGroup = el('input', { type: 'checkbox' }); watchGroup.checked = g.status === 'watched'; watchGroup.disabled = g.status === 'watched';
+  const t = tickList(g.members.sort((a, b) => a.name.localeCompare(b.name)), (m) => [el('span', {}, m.name), pill(m.status)], {
+    locked: (m) => m.status === 'watched',
+    action: async (ms) => {
+      const chats = [...(watchGroup.checked && !watchGroup.disabled ? [{ jid: g.jid, name: g.name, type: 'group' }] : []), ...ms.map((m) => ({ jid: m.jid, name: m.name, type: 'contact' }))];
+      if (chats.length) await wpost('/api/watch/add', { chats, via: `From members of ${g.name}` });
+      await renderWatch(); autoLoad();
+    },
+    actionLabel: (k) => `✚ Add ${plural(k, 'person', 'people')} to the watched list`,
+  });
+  watchGroup.addEventListener('change', () => { t.btn.disabled = false; });
+  pane.replaceChildren(wback(), wtitle(`${g.name}: ${plural(g.members.length, 'member', 'members')}`),
+    el('label', { class: 'check', style: 'margin:0 0 10px' }, watchGroup, g.status === 'watched' ? ' This group is watched (every message in it is read)' : ' Also watch this group (every message in it is read)'),
+    t.all, t.list, el('div', { style: 'margin-top:10px;display:flex;gap:8px' }, t.btn, wbtn('Cancel', renderWatch)));
+}
+
+// Search and add chats: any group or contact, by name
+async function byHand() {
+  const pane = $('atab-watch');
+  const r = await api('GET', '/api/wa/chats');
+  if (!r.ok) { pane.replaceChildren(wbad(r.message), wback()); return; }
+  const watched = new Set([...(wlist ? wlist.groups : []), ...(wlist ? wlist.people : [])].map((x) => x.jid));
+  const t = tickList(r.chats, (c) => [el('span', {}, c.name), el('span', { class: 'badge' }, c.type === 'group' ? 'Group' : 'Contact'), watched.has(c.jid) ? pill('watched') : '', el('span', { class: 't' }, c.lastAt ? 'last message ' + fmtTime(c.lastAt) : '')], {
+    locked: (c) => watched.has(c.jid),
+    action: async (cs) => { await wpost('/api/watch/add', { chats: cs.map((c) => ({ jid: c.jid, name: c.name, type: c.type })), via: 'Added by hand' }); await renderWatch(); autoLoad(); },
+    actionLabel: (n) => `✚ Add ${plural(n, 'ticked chat', 'ticked chats')} to the watched list`,
+  });
+  const s = el('input', { type: 'text', placeholder: 'Search your chats by name…' });
+  const kind = el('select', {}, el('option', { value: '' }, 'Groups and contacts'), el('option', { value: 'Group' }, 'Groups only'), el('option', { value: 'Contact' }, 'Contacts only'));
+  const filter = () => { const q = s.value.toLowerCase(); t.list.querySelectorAll('.chatrow').forEach((row) => { const txt = row.textContent.toLowerCase(); row.style.display = (!q || txt.includes(q)) && (!kind.value || row.textContent.includes(kind.value)) ? '' : 'none'; }); };
+  s.addEventListener('input', filter); kind.addEventListener('change', filter);
+  pane.replaceChildren(wback(), wtitle('Search and add chats'), el('div', { style: 'display:flex;gap:8px;margin-bottom:8px' }, s, kind), t.list, el('div', { style: 'margin-top:10px' }, t.btn));
+  s.focus();
+}
+
+// ----- Schedule -----
+async function renderSchedule() {
+  const st = autoSt || await api('GET', '/api/auto');
+  const wd = el('input', { type: 'text', value: st.schedule.weekday.join(', ') });
+  const we = el('input', { type: 'text', value: st.schedule.weekend.join(', ') });
+  const msg = el('div', { class: 'status' });
+  $('atab-schedule').replaceChildren(
+    el('p', { class: 'muted', style: 'margin-top:0' }, 'Times (IST) when Nimantran checks your watched chats. If the Mac is asleep at a time, it checks once as soon as it wakes. A message is only acted on once it is at least 5 minutes old.'),
+    el('label', { class: 'f' }, 'Monday to Friday'), wd,
+    el('label', { class: 'f' }, 'Saturday and Sunday'), we,
+    el('div', { style: 'margin-top:10px' }, el('button', { onclick: async () => {
+      try { autoSt = await api('PUT', '/api/auto', { schedule: { weekday: wd.value, weekend: we.value } }); msg.className = 'status good'; msg.textContent = 'Schedule saved.'; autoLoad(); renderSchedule(); } catch (e) { msg.className = 'status bad'; msg.textContent = e.message; }
+    } }, 'Save schedule')), msg,
+    el('p', { class: 'muted', style: 'margin-top:16px' }, `Invites go to My IDs (${(st.myIds || []).join(', ') || 'none yet: add them in Email IDs & groups'}) from ${st.sendFrom || 'the account last used in "Send from" (send one invite yourself first)'}.`));
+}
+
+autoLoad().then(() => showAutoTab(autoSt && autoSt.hasRules ? 'waiting' : 'watch'));
+setInterval(() => { autoLoad(); if (autoTab === 'waiting' || autoTab === 'activity') showAutoTab(autoTab); }, 60000);
+
 // ---------- start ----------
 (async () => {
   try {
     await loadBook();
     $('organiserName').value = book.settings.organiserName || '';
-    setDefaultTo(); toggleTimes(); refreshSummary(); resetReceived(); $('paste').focus();
+    setDefaultTo(); toggleTimes(); refreshSummary(); resetReceived();
     $('review').checked = Boolean(book.settings.reviewInMail); $('review').dispatchEvent(new Event('change'));
     if (senderName) loadAccounts(false); else { $('fromSel').replaceChildren(el('option', { value: '' }, 'Mail is available only on a Mac')); $('fromSel').disabled = true; }
   } catch (e) { status('readStatus', 'bad', 'Could not reach the utility. Is it running? ' + e.message); }

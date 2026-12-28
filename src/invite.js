@@ -7,6 +7,7 @@ const { buildICS } = require('./ics');
 
 const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const TIME_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
+const POSTPONED_RE = /^\s*postponed\s*[:\-–]\s*/i;
 
 /**
  * m: { title, date 'YYYY-MM-DD', start 'HH:MM', end 'HH:MM', allDay, venue, link, organiserName, original }
@@ -14,8 +15,11 @@ const TIME_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
  * Returns { ev, ics, subject, when } or throws an Error naming what is wrong.
  */
 function buildInvite(m, to, settings = {}) {
-  const title = String(m.title || '').trim();
-  if (!title) throw new Error('Add a title');
+  // a postponed meeting keeps its slot, labelled "POSTPONED:", shown as free time and with no reminder
+  const postponed = Boolean(m.postponed);
+  const bare = String(m.title || '').trim().replace(POSTPONED_RE, '').trim();
+  if (!bare) throw new Error('Add a title');
+  const title = postponed ? `POSTPONED: ${bare}` : bare;
   const d = DATE_RE.exec(String(m.date || ''));
   if (!d) throw new Error('Add a date');
   const [y, mo, day] = [Number(d[1]), Number(d[2]) - 1, Number(d[3])];
@@ -49,17 +53,17 @@ function buildInvite(m, to, settings = {}) {
   if (participants) descParts.push(`Participants: ${participants}`);
   if (description) descParts.push(`\n${description}`);
 
-  const key = crypto.createHash('sha1').update(`${title.toLowerCase()}|${start.toISOString()}`).digest('hex');
+  const key = crypto.createHash('sha1').update(`${bare.toLowerCase()}|${start.toISOString()}`).digest('hex');
   const ev = {
     uid: settings.update ? settings.update.uid : `${key}@nimantran`,
     sequence: settings.update ? settings.update.seq : 0,
-    title, start, end, allDay: Boolean(m.allDay),
+    title, start, end, allDay: Boolean(m.allDay), postponed, tentative: Boolean(m.tentative) && !postponed,
     location: venue || link || '',
     description: descParts.join('\n'),
   };
   const when = describeWhen(start, end, ev.allDay);
   const ics = buildICS(ev, { method: settings.cancel ? 'CANCEL' : 'REQUEST', organizer: organiser, attendees: to });
-  const subject = `${settings.cancel ? 'Cancelled' : settings.update ? 'Updated' : 'Invitation'}: ${title} @ ${when}`;
+  const subject = settings.cancel ? `Cancelled: ${bare} @ ${when}` : postponed ? `Postponed: ${bare} (was ${when})` : m.tentative ? `Tentative: ${title} @ ${when}` : `${settings.update ? 'Updated' : 'Invitation'}: ${title} @ ${when}`;
   return { ev, ics, subject, when };
 }
 
