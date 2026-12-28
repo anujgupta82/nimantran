@@ -1,30 +1,12 @@
-# Nimantran
+# Nimantran *Nimantran (निमंत्रण) means "invitation".*
 
 **Convert meeting invites on WhatsApp to calendar invites on email.**
 
 Meeting invites often come as WhatsApp messages or forwarded PDFs, not as calendar invites. So they never show up in your calendar, and you have to type every meeting in by hand or risk missing it. Nimantran fixes that: paste the message, and the meeting lands in your calendar.
 
-**What it is:** a simple utility that runs in your browser. Paste a meeting invite, check the details it fills in, click **Send invite**, and the meeting shows up in your calendar.
+**What it is:** a simple utility that runs in your browser. Paste a meeting invite, check the details it fills in, click **Send invite**, and the meeting shows up in your calendar. You can choose/set any email id to make this utility work
 
-**New in version 2.0: automatic mode.** Choose the WhatsApp groups and contacts where invites come from, and Nimantran checks them a few times a day on its own. When an invite is clear, it sends the calendar invite for you. When it isn't sure, it waits for your OK.
-
-**New in version 2.8: feedback.** On anything in **Needs your OK** that should never have been picked up, click **👎 Not an invite** (with a reason, if you like): messages much like it aren't asked about again. A new **Feedback** page lists what you marked (with undo), lets you paste a message that was **missed** to see how Nimantran reads it, and downloads everything as a text file to share, so each case can be fixed and tested. Also: an announcement with a date in one sentence and "call the helpdesk" in another is no longer taken for a meeting.
-
-**New in version 2.7: postponed to a new time.** In a schedule update, a session "postponed to 30 Dec, 4 PM" (or "→ 4:00 PM") becomes a **tentative** invite at the new date and time. A session only "postponed", with no new date or time, changes nothing.
-
-**New in version 2.6: tested against every way an invite could be missed.** About 40 kinds of invite message and reading problem, each tested end to end (see [What it catches](#what-it-catches-and-what-it-cant)). Photo captions, several meetings one per line, "12 noon", "at 4", Outlook and Google Calendar forwards, reminders, Teams links without a date, files not yet downloaded, messages that reach the Mac late, and a file that can't be opened no longer slip through. The sidebar warns if WhatsApp on the Mac is closed or has received nothing for a day.
-
-**New in version 2.5: fewer misses.** Messages about several sessions at once ("❌ Postponed: … ✅ Will go ahead: …") are now read: sessions going ahead become invites, postponed ones already in your calendar wait for your OK. A message with meeting words and a time is never dropped silently. A message too new to read is looked at again as soon as it is 5 minutes old, not at the next scheduled time. Each check says how many messages it read.
-
-**New in version 2.4: a cleaner look.** A sidebar on the left (automatic mode, its status, and everything you can open), and a workspace on the right. **Needs your OK** is an inbox: a list on the left, the chosen item on the right. **Activity** is grouped by day and shows how each item that waited for you ended ("→ Sent", "→ Ignored by you", or "Still waiting · Open").
-
-**New in version 2.3: look back.** Read the last few days of your watched chats again (3, 5, 7, or any number up to 30). Handy after you add new chats, or after the Mac was off for a while. Everything it finds waits for your OK.
-
-**New in version 2.2: replies.** When someone replies to an invite in WhatsApp ("Moved to 5 pm", "We will have this meeting later", "This stands cancelled"), Nimantran finds the meeting that reply is about and offers to update it, mark it postponed, or cancel it. It waits for your OK.
-
-**New in version 2.1: Who's watched.** You build the watched list, and only that list is read. To help, Nimantran can suggest chats: pick a key person (your senior, say) and it shows the groups you share with them and everyone in those groups. You tick what to watch.
-
-*Nimantran (निमंत्रण) means "invitation".*
+This is exactly as shown in GIF below: 
 
 ![Nimantran in 12 seconds: paste the message, check the details, click Send invite, and the meeting is in your calendar](docs/demo.gif)
 
@@ -63,54 +45,12 @@ Meeting invites often come as WhatsApp messages or forwarded PDFs, not as calend
 - **Clear confirmation:** a big "Invite sent" box tells you what went, to whom and from which account.
 - **Starts with your Mac:** always at the same address in your browser, nothing to launch.
 
-### What it catches, and what it can't
+### Not done yet (WIP)
 
-Every row below is a test that runs a made-up WhatsApp file through the whole of Nimantran. "Caught" means the invite is **sent**, or waits in **Needs your OK** when something is unclear. It is never dropped.
-
-| Kind of message or situation | Caught |
-|---|---|
-| Plain invites: title, date, time, venue, online link | ✓ sent |
-| Dates: 30.12.2026, 30/12/2026, 30th Dec, Dec 30, Wednesday 30 December, today, tomorrow, day after tomorrow | ✓ |
-| Times: 4 pm, 16:00, 1100 hrs, 12 noon, 3:30 to 4:30 PM, 15:00-16:00 | ✓ |
-| "at 4" (no am or pm), "Next Monday", a weekday without a date | ✓ waits: please check |
-| Government circular wording ("A meeting will be held under the chairmanship of …") | ✓ sent |
-| A visit, inauguration, address … (no word "meeting") with a date and a time | ✓ |
-| Outlook "When:" and Google Calendar forwards; Teams invites (a Teams link with no date waits) | ✓ |
-| WhatsApp formatting (*bold*, _italic_, ~struck-out~), emoji lines (📅 ⏰ 📍), a long agenda | ✓ |
-| A photo with the details in its caption | ✓ |
-| A PDF or Word invitation; one not yet downloaded waits and is read once it is | ✓ |
-| An invite split over two messages; two invites a minute apart | ✓ |
-| Several meetings in one message, one per line under "Tomorrow's meetings:" / "Schedule for …" | ✓ each one |
-| A schedule update: "❌ Postponed: … ✅ Will go ahead: …" | ✓ (postponed to a new date or time: a tentative invite) |
-| Replies: "moved to 5 pm", "we will have this meeting later", "this stands cancelled" | ✓ waits |
-| "Reminder: … today at 4 pm" for a meeting you never got (one already in your calendar is not sent twice) | ✓ |
-| A question about a meeting, "rescheduled to …" with no earlier invite, a meeting and a deadline together | ✓ waits |
-| The same weekly message next week | ✓ sent again (a new date) |
-| The same title on another day while the first is still to come | ✓ waits: moved, or a second meeting? |
-| Posted by you in a watched chat | ✓ |
-| A message that reaches the Mac late (the sender's phone was offline), or two in the same second | ✓ |
-| A phone with its clock wrong | ✓ |
-| A message under 5 minutes old | ✓ read a few minutes later, by itself |
-| A file that can't be opened | ✓ waits; the other messages carry on |
-| WhatsApp on the Mac closed, or nothing received for a day | ⚠ a red warning in the sidebar |
-| An announcement with a date in one sentence and "call the helpdesk" in another (a meeting word and the date or time must be in the same sentence) | not an invite: ignored |
-| A message you marked **👎 Not an invite**, and messages much like it | not asked again (until you click **Undo** in Feedback) |
-| Chat, "Ok noted", "Yes mam 👍🏻", "Please share the file by EOD", "Meeting starts in 10 mins" | not invites: ignored |
-
-**Not caught** (Nimantran can't read these):
-
-- **A photo or scanned poster with no caption**: the text is in the picture. Copy the details into **Paste an invite**, or ask the sender for the text.
-- **WhatsApp's own "Event" messages** (the calendar card some groups use): not readable from the Mac's chat file yet.
-- **A message edited after Nimantran read it**: the first version counts. (A message edited within 5 minutes is read as edited.)
-- **Messages in a chat not in Who's watched**, or that came before you added it: use **Look back…**.
-- **Hindi or Hinglish** ("kal 4 baje meeting"): English only for now.
-- **While WhatsApp on the Mac is closed or logged out**: nothing arrives. The sidebar warns you; once it is open again, messages come in and are read.
-
-### Not done yet
-
-- **Telling you outside Nimantran when something needs your OK** (for example a Mac notification). For now, open the page and look at **Needs your OK**.
-- **Reading WhatsApp from your phone.** Automatic mode reads WhatsApp's **Mac app**, which must be installed and signed in. (A bot on your WhatsApp account would be against WhatsApp's rules for personal accounts, so Nimantran doesn't do that.)
-- **A Windows version.** Nimantran works on Mac only for now, because it sends through the Mac's Mail app.
+- **Reading invites straight from WhatsApp.** For now you copy and paste the message. Reading it automatically would need a bot on your WhatsApp account, which WhatsApp's rules don't allow for personal accounts.
+- Ideal way to build this is as agent inside your Whatsapp that saves you the pain of noticing the invite, copy pasting etc. The challenge is that WhatsApp does not allow agents/bots inside your Whatsapp and chances are high your Meta will ban your Whatsapp number. This is work in progress but would take time (I am trying a way that this does not requires Whatsapp business number. 
+- **A Windows version.** Today Nimantran works on Mac only for now, because it sends through the Mac's Mail app.
+- **Windows version** is work in progress.
 
 ---
 
