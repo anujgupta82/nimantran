@@ -263,6 +263,7 @@ table.act th { font-size: 12px; color: var(--muted); font-weight: 600; }
 .content .tabs button.on { color: var(--text); border-bottom-color: var(--coral); background: none; box-shadow: none; }
 .panel .tabs button.on { border-bottom-color: var(--coral); color: var(--text); }
 .content .tabpane { border: 0; padding: 0; border-radius: 0; background: none; }
+.side .warnline { display: block; color: #ffb4a8; font-weight: 600; margin: 4px 0; line-height: 1.45; }
 </style>
 </head>
 <body>
@@ -971,6 +972,7 @@ async function autoLoad() {
       const r = st.lastResult;
       parts.push(`Last check: ${fmtTime(st.lastRun)}${r.lookback ? ` (looked back ${r.lookback} day${r.lookback === 1 ? '' : 's'})` : ''}`);
       parts.push(`Result: ${r.done} done, ${r.waiting} need your OK${r.skipped ? `, ${r.skipped} already in calendar` : ''}`);
+      if (r.health && r.health.warning) parts.push(`<span class="warnline">⚠ ${esc(r.health.warning)}</span>`);
       if (r.read != null) parts.push(`Read ${r.read} new message${r.read === 1 ? '' : 's'}${r.chats ? ` in ${r.chats} chat${r.chats === 1 ? '' : 's'}` : ''}${r.held ? `; ${r.held} too new (under 5 min)` : ''}`);
       if (st.followUp && Date.parse(st.followUp) > Date.now()) parts.push(`<b>Looking again at ${hhmm(st.followUp)}</b> for the newest message${r.held === 1 ? '' : 's'}`);
     }
@@ -1044,6 +1046,7 @@ function fmtDay(ymd) {
   const dt = new Date(Date.UTC(y, m - 1, d));
   return dt.toLocaleDateString('en-GB', { weekday: 'short', timeZone: 'UTC' }) + ' ' + String(d).padStart(2, '0') + '-' + String(m).padStart(2, '0') + (y !== new Date().getFullYear() ? '-' + y : '');
 }
+function esc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 function hhmm(iso) { return iso ? new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : ''; }
 function itemTitle(p) {
   const m = p.meeting || {};

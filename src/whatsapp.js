@@ -214,9 +214,12 @@ function createWhatsApp({ dir = process.env.NIMANTRAN_WA_DIR || DEFAULT_DIR, sna
       let text = r.text || '';
       if (doc && (text === doc.name || /\.(pdf|docx?)$/i.test(text.trim()))) text = ''; // a document's file name, not a caption
       if (doc && r.mediaTitle && r.mediaTitle !== doc.name) text = [text, r.mediaTitle].filter(Boolean).join('\n');
+      // a photo or video: its caption is kept with the media (an invite poster usually has the details in it)
+      const media = !doc && r.mediaPath ? (/\.(jpe?g|png|heic|webp|gif)$/i.test(r.mediaPath) ? 'image' : /\.(mp4|mov|3gp)$/i.test(r.mediaPath) ? 'video' : null) : null;
+      if (media && r.mediaTitle && !text.includes(r.mediaTitle)) text = [text, r.mediaTitle].filter(Boolean).join('\n');
       const phone = r.memberJid ? '+' + String(r.memberJid).split('@')[0] : null;
       return {
-        key: `${r.jid}#${r.pk}`, jid: r.jid, chat: r.chat || r.jid, type: kindOf(r.jid),
+        key: `${r.jid}#${r.pk}`, pk: Number(r.pk), media, jid: r.jid, chat: r.chat || r.jid, type: kindOf(r.jid),
         sender: r.fromMe ? 'You' : kindOf(r.jid) === 'group' ? (r.memberName || r.pushName || phone || 'Someone') : (r.chat || r.jid),
         fromMe: Boolean(r.fromMe), at: toDate(r.at).toISOString(), text, doc, replyTo: replies.get(Number(r.pk)) || null,
       };

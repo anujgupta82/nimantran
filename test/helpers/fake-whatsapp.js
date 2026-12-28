@@ -36,7 +36,7 @@ function createFakeWhatsApp(dir) {
      * msg: { jid, text, at, member: { jid, name }, fromMe, doc: { file: source path, name }, id, replyTo }
      * id: the message's WhatsApp ID (ZSTANZAID); replyTo: the ID of the message it replies to (kept in ZMETADATA)
      */
-    message({ jid, text = null, at, member, fromMe = false, doc, id: stanza, replyTo }) {
+    message({ jid, text = null, at, member, fromMe = false, doc, image, id: stanza, replyTo }) {
       const s = chats.get(jid);
       let memberPk = 'NULL', mediaPk = 'NULL';
       if (member) { memberPk = ++pk; run(`INSERT INTO ZWAGROUPMEMBER (Z_PK, ZCHATSESSION, ZMEMBERJID, ZCONTACTNAME, ZISACTIVE) VALUES (${memberPk}, ${s}, ${q(member.jid)}, ${q(member.name)}, 1)`); }
@@ -45,8 +45,13 @@ function createFakeWhatsApp(dir) {
         mediaPk = ++pk;
         const rel = `Media/${jid}/a/b/${doc.name}`;
         if (doc.file) { fs.mkdirSync(path.dirname(path.join(dir, 'Message', rel)), { recursive: true }); fs.copyFileSync(doc.file, path.join(dir, 'Message', rel)); }
+        if (doc.asDir) fs.mkdirSync(path.join(dir, 'Message', rel), { recursive: true });   // a file that can't be read
         run(`INSERT INTO ZWAMEDIAITEM (Z_PK, ZMESSAGE, ZMEDIALOCALPATH, ZTITLE) VALUES (${mediaPk}, ${id}, ${q(rel)}, ${q(doc.caption || null)})`);
         text = text || doc.name;
+      } else if (image) {
+        // a photo: WhatsApp keeps its caption with the media, not as the message text
+        mediaPk = ++pk;
+        run(`INSERT INTO ZWAMEDIAITEM (Z_PK, ZMESSAGE, ZMEDIALOCALPATH, ZTITLE) VALUES (${mediaPk}, ${id}, ${q(`Media/${jid}/a/b/${image.name || 'photo.jpg'}`)}, ${q(image.caption || null)})`);
       } else if (replyTo) {
         // like WhatsApp: a text reply gets a media row whose metadata (a protobuf) carries the quoted message's ID
         mediaPk = ++pk;
@@ -54,7 +59,7 @@ function createFakeWhatsApp(dir) {
         const blob = Buffer.concat([Buffer.from([0x0a, id8.length]), id8, Buffer.from([0x12, 0x03]), Buffer.from('xyz')]).toString('hex');
         run(`INSERT INTO ZWAMEDIAITEM (Z_PK, ZMESSAGE, ZMETADATA) VALUES (${mediaPk}, ${id}, X'${blob}')`);
       }
-      run(`INSERT INTO ZWAMESSAGE VALUES (${id}, ${s}, ${fromMe ? 1 : 0}, ${q(text)}, ${apple(at)}, ${memberPk}, ${mediaPk}, ${q(member ? member.jid : jid)}, ${doc ? 8 : 0}, ${q(stanza || ('ID' + id + 'X'.repeat(16)).slice(0, 20))})`);
+      run(`INSERT INTO ZWAMESSAGE VALUES (${id}, ${s}, ${fromMe ? 1 : 0}, ${q(text)}, ${apple(at)}, ${memberPk}, ${mediaPk}, ${q(member ? member.jid : jid)}, ${doc ? 8 : image ? 1 : 0}, ${q(stanza || ('ID' + id + 'X'.repeat(16)).slice(0, 20))})`);
       run(`UPDATE ZWACHATSESSION SET ZLASTMESSAGEDATE = ${apple(at)} WHERE Z_PK = ${s}`);
       return this;
     },

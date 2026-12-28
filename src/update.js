@@ -102,4 +102,35 @@ function readUpdate(text, received = new Date()) {
   return out.goAhead.length + out.postponed.length + out.cancelled.length ? out : null;
 }
 
-module.exports = { readUpdate };
+/**
+ * A list of meetings, one per line, under a heading such as "Tomorrow's meetings:" / "Schedule for 30 Dec:".
+ *   Tomorrow's meetings:
+ *   11:00 AM – Budget review (Room 2)
+ *   3:00 PM – HR review (Room 4)
+ * Returns the same shape as readUpdate (all sessions "going ahead"), or null. An agenda of one meeting is not a list.
+ */
+const LIST_HEAD_RE = /\b(meetings|reviews|sessions|calls|presentations|discussions|syncs|engagements|appointments|programmes|programs|events|schedule)\b/i;
+function readList(text, received = new Date()) {
+  const lines = String(text || '').replace(/\r/g, '').split('\n').map((l) => l.replace(/^\s*(?:[-•*▪►➤]|\d{1,2}[.)])\s+/, '').trim());
+  const timed = lines.map((l, i) => ({ l, i })).filter(({ l }) => TIME_RE.test(l) && /[a-z]{3,}/i.test(l.replace(new RegExp(TIME_RE.source, 'gi'), ' ').replace(/\b(?:am|pm|ist|to|hrs?)\b/gi, ' ')));
+  if (timed.length < 2) return null;
+  const header = lines.slice(0, timed[0].i).filter(Boolean).filter((l) => !/^(dear|hi|hello|respected)\b.{0,30}[,.]?$/i.test(l)).join(' ');
+  if (!LIST_HEAD_RE.test(header) || /\bagenda\b/i.test(header)) return null;
+  const hw = findWhen(header, received);
+  const items = timed.map(({ l }) => {
+    const w = findWhen(l, received);
+    let venue = (/\(([^)]*)\)\s*$/.exec(l) || [])[1] || '';
+    let line = l.replace(/\(([^)]*)\)\s*$/, ' ');
+    // "Budget review 11 am, Room 2": what follows the comma after the time is the place
+    const m = !venue && new RegExp(`^(.*?(?:${TIME_RE.source}).*?),\\s*(.+)$`, 'i').exec(line);
+    if (m && !TIME_RE.test(m[2])) { venue = cut(m[2]); line = m[1]; }
+    const title = cut(line.replace(new RegExp(TIME_RE.source, 'gi'), ' ').replace(/\b(?:IST|onwards)\b/gi, ' ')
+      .replace(/^\s*(?:[–—\-:]|to)\s*|\s*(?:[–—\-:]|to)\s*(?=[–—\-:])/gi, ' ').replace(/^\W+/, ''));
+    return { name: title, title, start: w.start, end: w.end, endGiven: w.endGiven, venue, note: '', date: w.date };
+  }).filter((x) => x.title && x.start);
+  if (items.length < 2) return null;
+  const date = hw.date || (items.every((x) => x.date && x.date === items[0].date) ? items[0].date : null);
+  return { date, dateKind: hw.date ? hw.dateKind : 'written', kind: '', subject: '', goAhead: items, postponed: [], cancelled: [], list: true };
+}
+
+module.exports = { readUpdate, readList };

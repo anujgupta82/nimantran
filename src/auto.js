@@ -17,7 +17,7 @@ const path = require('path');
 const store = require('./store');
 const sentlog = require('./sentlog');
 const { parse, splitNumbered, findWhen, fmtIST } = require('./parser');
-const { readUpdate } = require('./update');
+const { readUpdate, readList } = require('./update');
 const { planJobs } = require('./bundler');
 const { extractText } = require('./extract');
 const { meetingFromParse, earlierFor } = require('./meeting');
@@ -26,6 +26,7 @@ const { sendMeeting, cancelMeeting } = require('./actions');
 const { createWhatsApp } = require('./whatsapp');
 
 const LOOKBACK_MAX = 30;   // days a look-back can reach
+const LATE_DAYS = 3;          // how far back to look for messages that reached this Mac late
 const SETTLE_MIN = 5;          // wait this long after a message arrives
 const BURST_MIN = 2;           // messages this close together belong together (a PDF + its agenda)
 const KEEP_DAYS = 30;          // Activity kept this long
@@ -162,7 +163,9 @@ function cleanSchedule(list) {
 const INVITE_SIGN_RE = /\b(meeting|meet|review|discussion|call|session|sync|workshop|training|presentation|interview|conference|webinar|vc|briefing|demo|consultation|committee|board|inauguration|address|keynote|seminar|orientation|invitation|invite|agenda)s?\b/i;
 const DETAILS_SIGN_RE = /\b(meeting id|passcode|join|teams\.microsoft|meet\.google|zoom\.us|webex|venue|room|hall|bhawan|bhavan|o\/o)\b/i;
 const DEADLINE_RE = /\b(due|deadline|submit|submission|last date|send (?:it|the|your)|share (?:it|the|your)|by eod)\b/i;
-const REMINDER_RE = /\b(starts? in|starting (?:in|now)|in \d+\s*(?:min|mins|minutes)|join now|reminder)\b/i;
+// "starts in 10 mins", "join now": a nudge for a meeting about to start. ("Reminder: … today at 4 pm" is read as an invite;
+// if it's already in your calendar it is skipped as such.)
+const REMINDER_RE = /\b(starts? in|starting (?:in|now)|in \d+\s*(?:min|mins|minutes)|join now)\b/i;
 const CLEAR_CANCEL_RE = /(^\s*cancel+ed\s*[:\-–])|\b(stands? cancel+ed|has been cancel+ed|have been cancel+ed|is cancel+ed|stand cancel+ed|is called off|has been called off)\b/im;
 // short replies that are never part of an invite ("Yes mam", "Noted with thanks 🙏🏻", "Ok sir ji")
 const ACK_RE = /^(?:(?:ok(?:ay)?|okk+|kk?|noted|thanks?|thank you|thanku|thnx|ty|sure|yes|yeah|yep|ya|haan|han|no|nope|done|received|will do|will attend|i will attend|attending|will join|i will join|joining|fine|great|good|right|alright|got it|with thanks|sir|sirji|ma'?a?m|madam|mam|ji|please|pls|plz|noted with thanks|acknowledged|\p{Extended_Pictographic}|\p{Emoji_Modifier}|\u200d|\ufe0f|[.!,\s])+)$/iu;
@@ -176,9 +179,14 @@ function classify(m, text, hasDoc) {
   const c = classifyRaw(m, text, hasDoc);
   // safety net: a message with meeting words and a time is never dropped silently; it waits for the user's OK
   const t = String(text || '');
-  if (c.verdict === 'ignore' && !['Empty', 'A reminder', 'Cancels a meeting not sent from here'].includes(c.reason)
-      && INVITE_SIGN_RE.test(t) && findWhen(t, new Date()).start && !ACK_RE.test(t.trim())) {
-    return { verdict: 'unsure', reason: `Mentions a meeting and a time, but isn't clear (${c.reason.toLowerCase()}): please check` };
+  if (c.verdict === 'ignore' && !['Empty', 'A reminder', 'Cancels a meeting not sent from here'].includes(c.reason) && !ACK_RE.test(t.trim())) {
+    const w = findWhen(t, new Date());
+    const link = Boolean(m.link) || /teams\.microsoft|meet\.google|zoom\.us|webex|meeting id|passcode/i.test(t);
+    const question = /\?\s*$/.test(t.trim());
+    // meeting words with a date or a time; a meeting link; or (not a question) both a date and a time
+    if ((INVITE_SIGN_RE.test(t) && (w.start || w.date)) || link || (!question && w.start && w.date && !DEADLINE_RE.test(t))) {
+      return { verdict: 'unsure', reason: `${link && !w.date ? 'A meeting link without a date' : 'Mentions a meeting'}, but isn't clear (${c.reason.toLowerCase()}): please check` };
+    }
   }
   return c;
 }
@@ -203,6 +211,7 @@ function classifyRaw(m, text, hasDoc) {
   if (m.dateKind === 'weekday') return { verdict: 'unsure', reason: 'Gives a weekday, not a date: which week?' };
   if (!m.title || GENERIC_TITLE_RE.test(m.title.trim())) return { verdict: 'unsure', reason: 'No clear title' };
   if ((m.warnings || []).some((w) => /match|is a /i.test(w))) return { verdict: 'unsure', reason: "The date and weekday don't match" };
+  if ((m.warnings || []).some((w) => /no am or pm/i.test(w))) return { verdict: 'unsure', reason: 'The time has no am or pm: please check it' };
   return { verdict: 'sure', reason: 'Date, time and title are clear' };
 }
 
@@ -406,13 +415,47 @@ const myIds = () => (store.get().groups.find((g) => g.id === store.MY_IDS) || { 
 
 const mimeOf = (n) => (/\.pdf$/i.test(n) ? 'application/pdf' : /\.docx$/i.test(n) ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' : /\.txt$/i.test(n) ? 'text/plain' : 'application/octet-stream');
 
+// WhatsApp on this Mac: is the app open, and when did any chat last get a message? If nothing new has come for a long
+// time, the app may be closed or logged out (WhatsApp unlinks a Mac not used for about 14 days): new invites can't arrive.
+let appCheck = null;   // tests can replace: () => true | false | null
+function setAppCheck(fn) { appCheck = fn; }
+function appRunning() {
+  if (appCheck) return appCheck();
+  if (process.platform !== 'darwin') return null;
+  try { require('child_process').execFileSync('pgrep', ['-x', 'WhatsApp'], { stdio: 'ignore' }); return true; } catch { return false; }
+}
+async function whatsappHealth(now) {
+  let newest = null;
+  try { const chats = await whatsapp().listChats(); newest = chats.map((c) => c.lastAt).filter(Boolean).sort().pop() || null; } catch { /* reported by the run itself */ }
+  const running = appRunning();
+  const quietHours = newest ? (now.getTime() - Date.parse(newest)) / 3600e3 : null;
+  let warning = null;
+  if (running === false) warning = 'WhatsApp is not open on this Mac. Open it (and keep it open) so new messages arrive: Nimantran can only read what WhatsApp on the Mac has received.';
+  else if (quietHours != null && quietHours > 24) warning = `No new WhatsApp message has reached this Mac for ${Math.round(quietHours / 24) >= 2 ? Math.round(quietHours / 24) + ' days' : Math.round(quietHours) + ' hours'}. Is WhatsApp on the Mac still linked to your phone? Open it and check.`;
+  return { running, newest, warning };
+}
+
+// a message that couldn't be read (an error): it waits for the user with the original text, and the rest carry on
+function unreadable(msgs, chat, e, ctx) {
+  const first = msgs[0];
+  if (!first) return;
+  const key = msgs.map((x) => x.key).join('|');
+  const original = msgs.map((x) => x.text || (x.doc ? `[file: ${x.doc.name}]` : '')).filter(Boolean).join('\n\n');
+  const pendingId = addPending({ chat: chat.name, jid: chat.jid, chatType: chat.type, sender: first.sender, receivedAt: first.at, original, docs: msgs.filter((x) => x.doc).map((x) => x.doc.name), key,
+    kind: 'invite', reason: `Couldn't read this message (${e.message}). Check it in WhatsApp; fill in the details to send it.`, meeting: { title: '', date: '', start: '', end: '' } });
+  if (pendingId) { ctx.waiting++; note('waiting', { title: 'A message that could not be read', chat: chat.name, sender: first.sender, detail: e.message, pendingId }); }
+  store.log(`Couldn't read a message in ${chat.name}: ${e.message}`);
+}
+
 async function messagesToJobs(msgs) {
   const items = [];
   for (const msg of msgs) {
     const ts = Math.floor(Date.parse(msg.at) / 1000);
     if (msg.doc) {
       if (msg.doc.downloaded) {
-        const r = await extractText({ data: fs.readFileSync(msg.doc.path).toString('base64'), filename: msg.doc.name, mimetype: mimeOf(msg.doc.name) });
+        let r;
+        try { r = await extractText({ data: fs.readFileSync(msg.doc.path).toString('base64'), filename: msg.doc.name, mimetype: mimeOf(msg.doc.name) }); }
+        catch (e) { r = { text: '', error: e.message }; }
         items.push({ id: msg.key + ':doc', ts, kind: 'document', name: msg.doc.name, text: r.text, error: r.error, msg });
       } else {
         items.push({ id: msg.key + ':doc', ts, kind: 'document', name: msg.doc.name, text: '', error: 'not downloaded in WhatsApp yet', msg });
@@ -444,13 +487,26 @@ async function handle(job, chat, ctx) {
   const docs = job.msgs.filter((x) => x.doc).map((x) => x.doc.name);
   const text = job.msgs.map((x) => x.text).filter(Boolean).join('\n\n');
   // one message about several sessions (some postponed, some going ahead)
-  const su = !hasDoc && !m.cancel ? readUpdate(text, ref) : null;
+  const su = !hasDoc && !m.cancel ? readUpdate(text, ref) || readList(text, ref) : null;
   if (su) return handleUpdate(su, job, chat, ctx);
   // not a reply, but clearly about postponing or moving a meeting: wait for the user's OK, with the meeting to pick
   const strictIntent = !hasDoc && !m.cancel && job.msgs.length === 1 && MEETING_REF_RE.test(text) ? replyIntent(text, ref, true) : null;
   if (strictIntent) {
     const guess = (m.title && sentlog.findForCancel(m.title)) || sentlog.findForCancel(text);
     if (strictIntent === 'postpone' || guess) { replyPending({ msg: first, chat, row: guess, guessed: Boolean(guess), intent: strictIntent, quoted: null, ctx }); return; }
+  }
+  // a PDF / Word file that isn't on this Mac yet (or couldn't be opened), with nothing else to go on: it waits, and is read
+  // again at the next checks once WhatsApp has downloaded it
+  const missingDocs = job.msgs.filter((x) => x.doc && !x.doc.downloaded);
+  if (hasDoc && missingDocs.length && !(m.status === 'ok' && m.title)) {
+    for (const x of missingDocs) ctx.state.docRetry[x.key] = { at: x.at };
+    const key = job.msgs.map((x) => x.key).join('|');
+    const pendingId = addPending({ chat: chat.name, jid: chat.jid, chatType: chat.type, sender: first.sender, receivedAt: first.at, original: job.originalText || missingDocs.map((x) => x.doc.name).join(', '),
+      docs, key, kind: 'invite', notDownloaded: true, meeting: { title: m.title || '', date: m.date || '', start: m.start || '', end: m.end || '', venue: m.venue || '', link: m.link || '' },
+      reason: `${missingDocs.map((x) => x.doc.name).join(', ')} isn't downloaded on this Mac yet. Open the chat in WhatsApp on the Mac so it downloads: Nimantran reads it at the next check. Or fill in the details and send.` });
+    if (pendingId) { ctx.waiting++; note('waiting', { title: missingDocs[0].doc.name, chat: chat.name, sender: first.sender, detail: 'File not downloaded on this Mac yet', pendingId }); }
+    else ctx.already++;
+    return;
   }
   const c = classify(m, text || job.parseText, hasDoc);
   const info = { chat: chat.name, jid: chat.jid, chatType: chat.type, sender: [...new Set(job.msgs.map((x) => x.sender))].join(', '),
@@ -467,10 +523,19 @@ async function handle(job, chat, ctx) {
     if (same) { ctx.skipped++; note('skipped', { title: m.title, when: same.when, chat: chat.name, sender: info.sender, detail: 'Already in your calendar' }); return; }
   }
 
+  // the same title as an invite already sent: same day → this moves it; the earlier one already over → a new meeting
+  // (a weekly meeting); another day while the earlier one is still to come → ask (moved there, or a second meeting?)
+  let earlier = !m.cancel && m.status === 'ok' ? earlierFor(m) : null;
+  if (earlier && Date.parse(earlier.end) < (ctx.now || Date.now())) earlier = null;
+  const sameDay = earlier && fmtIST(new Date(earlier.start)).iso.slice(0, 10) === m.date;
+  const saysMoved = MOVE_RE.test(text) || m.status === 'change';
+  const askMoved = Boolean(earlier && !sameDay && !saysMoved);
+  if (askMoved) earlier = null;
   const trial = inTrial(ctx.state);
   const from = store.get().settings.sendFrom;
   let reason = c.reason;
   let verdict = c.verdict;
+  if (verdict === 'sure' && askMoved) { verdict = 'unsure'; reason = 'Same title as a meeting already in your calendar on another day: moved there, or a second meeting? Send asks you.'; }
   if (verdict === 'sure' && ctx.lookback) { verdict = 'unsure'; reason = `Found by looking back ${ctx.lookback.days} day${ctx.lookback.days === 1 ? '' : 's'}: ready to send, waiting for your OK`; }
   if (verdict === 'sure' && trial) { verdict = 'unsure'; reason = `Trial period (first ${ctx.state.trialDays} days): ready to send, waiting for your OK`; }
   if (verdict === 'sure' && !from) { verdict = 'unsure'; reason = 'Choose an account in "Send from" first'; }
@@ -491,8 +556,7 @@ async function handle(job, chat, ctx) {
       note('cancelled', { title: r.title, when: r.when, chat: chat.name, sender: info.sender, detail: r.message });
       return;
     }
-    const earlier = earlierFor(m);
-    const r = await sendMeeting({ meeting: fields, to: myIds(), from, pasted: job.originalText, fileNames: docs, updateChoice: earlier ? 'update' : 'new' });
+    const r = await sendMeeting({ meeting: fields, to: myIds(), from, pasted: job.originalText, fileNames: docs, updateChoice: earlier ? 'update' : 'new', confirmResend: true });
     if (r.duplicate) { ctx.skipped++; note('skipped', { title: m.title, chat: chat.name, sender: info.sender, detail: 'The same message was sent before' }); return; }
     if (!r.sent) throw new Error(r.message || 'Not sent');
     sentlog.linkSources(info.key, r.uid);
@@ -521,40 +585,94 @@ async function run({ now = new Date(), why = 'scheduled', lookback = null } = {}
   }
   running = (async () => {
     const s = state();
-    const ctx = { state: s, done: 0, waiting: 0, skipped: 0, ignored: 0, already: 0, past: 0, read: 0, held: 0, chatsWithNew: 0, followUp: 0, lookback, handled: lookback ? handledMap() : null };
+    const ctx = { now: now.getTime(), state: s, done: 0, waiting: 0, skipped: 0, ignored: 0, already: 0, past: 0, read: 0, held: 0, chatsWithNew: 0, followUp: 0, lookback, handled: lookback ? handledMap() : null };
     try {
       if (watch.isEmpty()) throw new Error('No chats are being watched. Choose them in "Who\'s watched".');
       // only the watched list (chats you approved) is read; suggestions are only noted
       const list = await watch.resolve(whatsapp());
+      // is WhatsApp on this Mac open and still receiving? (chat list times only: no messages are read for this)
+      ctx.health = await whatsappHealth(now);
       const changes = watch.remember(list);
       if (changes.newSuggestions.length) note('suggested', { title: `${changes.newSuggestions.length} new suggestion${changes.newSuggestions.length === 1 ? '' : 's'} to watch`, detail: changes.newSuggestions.slice(0, 8).map((x) => x.name).join(' · ') + (changes.newSuggestions.length > 8 ? ' …' : '') + '. Not watched until you add them in Who\'s watched → Suggested.' });
       const chats = list.read.map((c) => ({ ...c, addedAt: changes.firstSeen[c.jid] }));
       const lookFrom = lookback ? new Date(now.getTime() - lookback.days * 864e5).toISOString() : null;
-      const startOf = (w) => lookFrom || s.seen[w.jid] || [s.startedAt, w.addedAt].filter(Boolean).sort().pop() || now.toISOString();
-      const since = new Date(chats.map(startOf).sort()[0] || now.toISOString());
+      const baseOf = (w) => [s.startedAt, w.addedAt].filter(Boolean).sort().pop() || now.toISOString();
+      const startOf = (w) => lookFrom || s.seen[w.jid] || baseOf(w);
+      // messages are tracked by the order they reached this Mac (WhatsApp's row number), not by the time on them:
+      // a message from someone whose phone was offline arrives late with an earlier time, and must still be read.
+      // So read a few days back and skip the rows already dealt with.
+      s.seenPk = s.seenPk || {};
+      s.donePks = s.donePks || {};
+      s.docRetry = s.docRetry || {};
+      const windowOf = (w) => {
+        if (lookFrom) return lookFrom;
+        if (s.seenPk[w.jid] == null) return startOf(w);
+        const back = Date.parse(s.seen[w.jid] || baseOf(w)) - LATE_DAYS * 864e5;
+        return new Date(Math.max(back, Date.parse(baseOf(w)) - 864e5)).toISOString();
+      };
+      const retryFrom = Object.values(s.docRetry).map((r) => r.at);
+      const since = new Date([...chats.map(windowOf), ...retryFrom].sort()[0] || now.toISOString());
       const all = chats.length ? await whatsapp().messages(chats.map((w) => w.jid), since) : [];
       const cutoff = now.getTime() - SETTLE_MIN * 60000;
+      // a phone with its clock ahead: a message "from the future" is treated as just arrived, not held for hours
+      const arrived = (x) => (Date.parse(x.at) > now.getTime() + 60000 ? now.getTime() - SETTLE_MIN * 60000 : Date.parse(x.at));
       for (const w of chats) {
-        let msgs = all.filter((x) => x.jid === w.jid && Date.parse(x.at) > Date.parse(startOf(w)));
+        const done = new Set(s.donePks[w.jid] || []);
+        const seenPk = s.seenPk[w.jid];
+        // files not downloaded at an earlier check: read again once they are
+        const retry = all.filter((x) => x.jid === w.jid && s.docRetry[x.key] && x.doc && x.doc.downloaded);
+        let msgs = all.filter((x) => x.jid === w.jid && (lookFrom || seenPk == null
+          ? Date.parse(x.at) > Date.parse(startOf(w))
+          : x.pk > seenPk && !done.has(x.pk) && Date.parse(x.at) > Date.parse(baseOf(w)) - 864e5));
+        for (const x of retry) if (!msgs.includes(x)) msgs.push(x);
+        msgs.sort((a, b) => Date.parse(a.at) - Date.parse(b.at) || a.pk - b.pk);
         // hold back anything newer than 5 minutes, and the rest of its burst with it
-        const young = msgs.filter((x) => Date.parse(x.at) > cutoff);
+        const young = msgs.filter((x) => arrived(x) > cutoff);
+        let held = [];
         if (young.length) {
-          const t = Date.parse(young[0].at) - BURST_MIN * 60000;
-          const kept = msgs.filter((x) => Date.parse(x.at) <= Math.min(cutoff, t));
-          ctx.held += msgs.length - kept.length;
-          const ready = Date.parse(young[young.length - 1].at) + SETTLE_MIN * 60000 + 30000;
+          const t = arrived(young[0]) - BURST_MIN * 60000;
+          const kept = msgs.filter((x) => arrived(x) <= Math.min(cutoff, t));
+          held = msgs.filter((x) => !kept.includes(x));
+          ctx.held += held.length;
+          const ready = arrived(young[young.length - 1]) + SETTLE_MIN * 60000 + 30000;
           ctx.followUp = Math.max(ctx.followUp || 0, ready);
           msgs = kept;
         }
         ctx.read += msgs.length;
         if (msgs.length) ctx.chatsWithNew++;
-        if (!msgs.length) continue;
-        // replies to an invite (sent or waiting) are handled on their own; the rest as before
-        const rest = msgs.filter((x) => !(x.replyTo && x.text && x.text.trim() && handleReply(x, w, ctx)));
-        if (rest.length) for (const job of await messagesToJobs(rest)) await handle(job, w, ctx);
-        const last = msgs[msgs.length - 1].at;
-        if (!s.seen[w.jid] || Date.parse(last) > Date.parse(s.seen[w.jid])) s.seen[w.jid] = last;
+        if (msgs.length) {
+          for (const x of msgs) if (s.docRetry[x.key] && x.doc && x.doc.downloaded) {
+            // the file is here now: drop the "not downloaded" item and read it properly
+            delete s.docRetry[x.key];
+            savePending(pendingList().filter((p) => p.key !== x.key || p.kind !== 'invite' || !p.notDownloaded));
+          }
+          // replies to an invite (sent or waiting) are handled on their own; the rest as before.
+          // One message that can't be read never stops the others: it waits for the user with the reason.
+          const rest = msgs.filter((x) => {
+            if (!(x.replyTo && x.text && x.text.trim())) return true;
+            try { return !handleReply(x, w, ctx); } catch (e) { unreadable([x], w, e, ctx); return false; }
+          });
+          let jobs = [];
+          try { jobs = rest.length ? await messagesToJobs(rest) : []; } catch (e) { unreadable(rest, w, e, ctx); jobs = []; }
+          for (const job of jobs) {
+            try { await handle(job, w, ctx); } catch (e) { unreadable(job.msgs, w, e, ctx); }
+          }
+        }
+        // remember what was dealt with: every row up to the first one held back, and any later rows dealt with
+        const handledPks = new Set([...done, ...msgs.map((x) => x.pk)]);
+        const heldPks = held.map((x) => x.pk);
+        const firstHeld = heldPks.length ? Math.min(...heldPks) : Infinity;
+        let top = seenPk == null ? -1 : seenPk;
+        for (const pk of [...handledPks].sort((a, b) => a - b)) { if (pk < firstHeld && (pk === top + 1 || pk > top)) top = Math.max(top, pk); }
+        top = Math.max(seenPk == null ? -1 : seenPk, Math.min(top, firstHeld - 1));
+        if (top >= 0) s.seenPk[w.jid] = top;
+        s.donePks[w.jid] = [...handledPks].filter((pk) => pk > top).slice(-2000);
+        const last = msgs.length ? msgs[msgs.length - 1].at : null;
+        if (last && (!s.seen[w.jid] || Date.parse(last) > Date.parse(s.seen[w.jid]))) s.seen[w.jid] = last;
       }
+      // files never downloaded: give up after 3 days (they stay in "Needs your OK")
+      for (const [k, r] of Object.entries(s.docRetry)) if (Date.parse(r.at) < now.getTime() - 3 * 864e5) delete s.docRetry[k];
+
       s.lastError = null;
     } catch (e) {
       s.lastError = e.message;
@@ -569,7 +687,7 @@ async function run({ now = new Date(), why = 'scheduled', lookback = null } = {}
     // held back as too new: look again as soon as they are 5 minutes old
     s.followUp = ctx.followUp ? new Date(ctx.followUp).toISOString() : (s.followUp && Date.parse(s.followUp) > now.getTime() ? s.followUp : null);
     s.lastResult = { why, done: ctx.done, waiting: ctx.waiting, skipped: ctx.skipped, ignored: ctx.ignored, already: ctx.already, past: ctx.past,
-      read: ctx.read, held: ctx.held, chats: ctx.chatsWithNew, followUp: s.followUp, lookback: lookback ? lookback.days : null, error: s.lastError };
+      read: ctx.read, held: ctx.held, chats: ctx.chatsWithNew, health: ctx.health || null, followUp: s.followUp, lookback: lookback ? lookback.days : null, error: s.lastError };
     saveState(s);
     store.log(`Automatic run (${why}): ${ctx.done} done, ${ctx.waiting} waiting, ${ctx.skipped} skipped${s.lastError ? ', error: ' + s.lastError : ''}`);
     return s.lastResult;
@@ -683,5 +801,5 @@ function startScheduler() {
   setTimeout(tick, 5000).unref?.();
 }
 
-module.exports = { activityView, run, status, configure, decide, classify, replyIntent, findTarget, LOOKBACK_MAX, isDue, followUpDue, latestDue, nextRun, cleanSchedule, startScheduler, setWhatsApp, whatsapp,
+module.exports = { setAppCheck, activityView, run, status, configure, decide, classify, replyIntent, findTarget, LOOKBACK_MAX, isDue, followUpDue, latestDue, nextRun, cleanSchedule, startScheduler, setWhatsApp, whatsapp,
   saveWatch, watch, pendingList, activity, DEFAULT_SCHEDULE, SETTLE_MIN };

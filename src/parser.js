@@ -181,7 +181,9 @@ function resolveRange(s, e) {
 }
 
 function findTime(text) {
-  const text2 = text.replace(/\b([01]\d|2[0-3])([0-5]\d)\s*(hrs?|hours)\b/gi, '$1:$2 $3');
+  // "12 noon", "noon" → 12:00; "midnight" → 00:00 (as times the rest of the reader understands)
+  const text2 = text.replace(/\b([01]\d|2[0-3])([0-5]\d)\s*(hrs?|hours)\b/gi, '$1:$2 $3')
+    .replace(/\b(?:12\s*)?(?:noon|mid-?day)\b/gi, '12:00 pm').replace(/\b(?:12\s*)?mid-?night\b/gi, '12:00 am');
   let m;
   const ranges = [];
   RANGE_RE.lastIndex = 0;
@@ -207,6 +209,12 @@ function findTime(text) {
     const h = t.mer ? to24(t.h, t.mer) : guessHour(t.h);
     const start = h * 60 + t.mi;
     return { start, end: start + 60, explicitEnd: false };
+  }
+  // "at 4", "@ 11": a bare hour after "at" — taken in office hours, and flagged as a guess (it then waits for the user's OK)
+  const at = /(?:\bat|@)\s*(\d{1,2})(?![\d:.]|\s*(?:days?|weeks?|months?|years?|mins?|minutes?|hours?|hrs?|%|th|st|nd|rd)\b)/i.exec(text2);
+  if (at && Number(at[1]) >= 1 && Number(at[1]) <= 12) {
+    const start = guessHour(Number(at[1])) * 60;
+    return { start, end: start + 60, explicitEnd: false, guessed: true };
   }
   return null;
 }
@@ -491,6 +499,7 @@ function parse(rawText, opts = {}) {
   } else {
     start = istToDate(y, dateHit.m, dateHit.d, Math.floor(timeHit.start / 60), timeHit.start % 60);
     end = istToDate(y, dateHit.m, dateHit.d, Math.floor(timeHit.end / 60), timeHit.end % 60);
+    if (timeHit.guessed) warnings.push('The time has no am or pm: guessed, please check');
     if (!timeHit.explicitEnd) warnings.push('No end time given; set to 1 hour');
     if (timeHit.agenda) warnings.push('Times taken from the agenda (first to last session)');
   }

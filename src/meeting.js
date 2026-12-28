@@ -4,16 +4,18 @@ const { fmtIST } = require('./parser');
 const { buildInvite } = require('./invite');
 const sentlog = require('./sentlog');
 
+// "Reminder: Budget review" → "Budget review"
+const bareTitle = (t) => (t ? String(t).replace(/^\s*(?:gentle\s+)?reminder\s*[:\-–—]\s*/i, '').trim() || t : t);
 function meetingFromParse(p, job) {
   const base = { original: job.originalText, files: job.attachments, received: p.received || null };
-  if (p.status !== 'ok' && !p.noDate) return { ...base, status: p.status, reason: p.reason || null, cancel: Boolean(p.cancel), title: p.title || null };
+  if (p.status !== 'ok' && !p.noDate) return { ...base, status: p.status, reason: p.reason || null, cancel: Boolean(p.cancel), title: bareTitle(p.title) || null };
   const s = fmtIST(p.start), e = fmtIST(p.end);
   return {
     ...base,
     status: p.noDate ? 'incomplete' : 'ok',
     reason: p.noDate ? p.reason : undefined,
     noDate: Boolean(p.noDate),
-    title: p.title,
+    title: bareTitle(p.title),
     date: p.noDate ? '' : s.iso.slice(0, 10),
     start: p.allDay ? '' : s.time,
     end: p.allDay ? '' : e.time,
