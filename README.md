@@ -8,6 +8,10 @@ Meeting invites often come as WhatsApp messages or forwarded PDFs, not as calend
 
 **New in version 2.0: automatic mode.** Choose the WhatsApp groups and contacts where invites come from, and Nimantran checks them a few times a day on its own. When an invite is clear, it sends the calendar invite for you. When it isn't sure, it waits for your OK.
 
+**New in version 2.5: fewer misses.** Messages about several sessions at once ("❌ Postponed: … ✅ Will go ahead: …") are now read: sessions going ahead become invites, postponed ones already in your calendar wait for your OK. A message with meeting words and a time is never dropped silently. A message too new to read is looked at again as soon as it is 5 minutes old, not at the next scheduled time. Each check says how many messages it read.
+
+**New in version 2.4: a cleaner look.** A sidebar on the left (automatic mode, its status, and everything you can open), and a workspace on the right. **Needs your OK** is an inbox: a list on the left, the chosen item on the right. **Activity** is grouped by day and shows how each item that waited for you ended ("→ Sent", "→ Ignored by you", or "Still waiting · Open").
+
 **New in version 2.3: look back.** Read the last few days of your watched chats again (3, 5, 7, or any number up to 30). Handy after you add new chats, or after the Mac was off for a while. Everything it finds waits for your OK.
 
 **New in version 2.2: replies.** When someone replies to an invite in WhatsApp ("Moved to 5 pm", "We will have this meeting later", "This stands cancelled"), Nimantran finds the meeting that reply is about and offers to update it, mark it postponed, or cancel it. It waits for your OK.
@@ -32,7 +36,11 @@ Meeting invites often come as WhatsApp messages or forwarded PDFs, not as calend
 - **Replies to an invite (new in 2.2):** a WhatsApp reply to an invite is matched to that meeting. A new date or time → **Send the update**; "later" or "postponed" with no new time → **Mark as postponed**; "cancelled" → **Cancel the invite**. Each one waits for your OK.
 - **Postponed meetings stay visible:** the meeting keeps its old slot, titled **"POSTPONED: …"**, shown as free time and with no reminder. When a new time comes, the same invite moves and its title and reminder come back.
 - **Look back (new in 2.3):** read the last 3, 5, 7 or up to 30 days of your watched chats again. Everything found waits in **Needs your OK**. Meetings already in your calendar, messages you already dealt with, and (unless you tick the box) meetings already over are left out.
-- **Activity:** a list of everything it did on its own, kept for 30 days.
+- **Activity:** everything it did, grouped by day, kept for 30 days. Each item that waited for you shows how it ended (sent, updated, postponed, cancelled or ignored by you), or **Still waiting · Open** if it is still in **Needs your OK**. Filter by **Sent & changed**, **Waited for you**, or **Skipped & other**.
+- **Schedule updates (new in 2.5):** one message about several sessions, marked ❌ / "Postponed:" / "Cancelled:" and ✅ / "Will go ahead:". Each session going ahead becomes its own invite (date from the top of the message, time and venue from its line, notes such as "join through the Teams link shared by e-mail" in the description). Each postponed or cancelled session already in your calendar waits for your OK; the rest are noted in **Activity**.
+- **Nothing meeting-like is dropped (new in 2.5):** a message that mentions a meeting, presentation, review, session … (singular or plural) and a time goes to **Needs your OK** if Nimantran isn't sure, instead of being ignored.
+- **No waiting for the next scheduled time (new in 2.5):** a message under 5 minutes old is held back, and Nimantran looks again by itself as soon as it is old enough.
+- **Short replies are left out:** "Yes mam", "Noted with thanks 🙏🏻", "Ok sir ji" and the like never become part of an invite.
 - **Paste and go:** paste a meeting message, and the title, date, time, venue, online link, participants and description fill in on their own.
 - **Reads the usual formats:** WhatsApp messages, copies of Google Calendar and Teams invites, one-line invites like `Review, Thursday 12 PM, CEO Office`, and numbered lists of several meetings.
 - **PDF and Word files:** drop an invitation letter and an agenda together. The date comes from the letter, the time from the agenda.
@@ -136,7 +144,10 @@ That's it. Nimantran now lives in a folder called **nimantran** in your home fol
 - Click the **Nimantran** icon in your **Dock**, or
 - open your browser and go to **http://localhost:3210**.
 
-Bookmark it (**Command + D**) so it's always one click away. This is what you'll see: **Automatic mode** at the top, and **Paste an invite yourself** below it (click it to open).
+Bookmark it (**Command + D**) so it's always one click away. This is what you'll see:
+
+- **On the left, a dark sidebar:** the **Automatic mode** switch and its status, then **Needs your OK**, **Activity**, **Who's watched** and **Schedule**; under *Send it yourself*, **Paste an invite** and **Sent invites**; under *Set up*, **Email IDs & groups** and **Settings**.
+- **On the right, the workspace** for whatever you picked, with **Check now** and **Look back…** at the top right.
 
 ![Nimantran when first opened](docs/screenshots/1-empty-page.png)
 
@@ -145,7 +156,7 @@ Bookmark it (**Command + D**) so it's always one click away. This is what you'll
 <details>
 <summary><b>Step 6 – Add your name and your email IDs (one time)</b></summary>
 
-1. Click **Settings** (top right). Type your name in **Organiser name**, click **Save settings**.
+1. Click **Settings** in the sidebar. Type your name in **Organiser name**, click **Save settings**.
    The second box, **Calendars that add an update as a second meeting**, is already set to `gov.in, nic.in`. Leave it as it is (see *The meeting was moved to another time*).
 
    ![Settings](docs/screenshots/13-settings.png)
@@ -167,7 +178,7 @@ Bookmark it (**Command + D**) so it's always one click away. This is what you'll
 <details>
 <summary><b>Step 7 – Send yourself a test invite</b></summary>
 
-1. Click **Paste an invite yourself** to open it. Copy this and paste it into the big box on the left (**1. Paste the invite**):
+1. Click **Paste an invite** in the sidebar. Copy this and paste it into the big box on the left (**1. Paste the invite**):
    ```
    Test meeting
    24 December 2026
@@ -190,7 +201,7 @@ Everything works. Delete the test meeting from your calendar.
 
 1. **Install WhatsApp on your Mac** (App Store, or whatsapp.com), open it and link it to your phone by scanning the QR code. Let it load your chats. Keep it signed in.
 2. In WhatsApp on the Mac, open **Settings → Storage and data** (or **Chats**) and turn on **auto-download for Documents**, so invitation PDFs land on your Mac.
-3. In Nimantran, open the **Who's watched** tab. The first time, macOS may ask whether **Nimantran may access data from other apps**: click **Allow**. If it shows a message about **Full Disk Access** instead, open **System Settings → Privacy & Security → Full Disk Access**, switch on **Nimantran** (click **+** and pick it from your Applications folder if it isn't listed), then click **Try again**.
+3. In Nimantran, click **Who's watched** in the sidebar. The first time, macOS may ask whether **Nimantran may access data from other apps**: click **Allow**. If it shows a message about **Full Disk Access** instead, open **System Settings → Privacy & Security → Full Disk Access**, switch on **Nimantran** (click **+** and pick it from your Applications folder if it isn't listed), then click **Try again**.
 4. Build your watched list. The quickest way is **Suggest from a person**:
    1. **Pick the person**, for example your senior (search by name).
    2. **Groups you share with them:** tick the groups to watch. Every message in a watched group is read.
@@ -202,7 +213,7 @@ Everything works. Delete the test meeting from your calendar.
 
    ![Suggest from a person: everyone in those groups](docs/screenshots/18-suggest-people.png)
 
-5. **Switch on Automatic mode** at the top. Under the switch, **● ON** shows in green when it is on, and **● OFF** in red when it is off. Next to it, one line each:
+5. **Switch on Automatic mode** at the top of the sidebar. Under the switch, **● ON** shows in green when it is on, and **● OFF** in red when it is off. Below it, one line each:
 
    | Line | Example |
    |---|---|
@@ -210,6 +221,8 @@ Everything works. Delete the test meeting from your calendar.
    | Next check | Next check: Sun 27-12-2026, 22:00 |
    | Last check | Last check: Sun 27-12-2026, 18:51 |
    | What the last check did | Result: 0 done, 0 need your OK |
+   | How much it read | Read 12 new messages in 4 chats; 1 too new (under 5 min) |
+   | When a message was too new | **Looking again at 10:52** for the newest message |
 
    During the trial, an orange note below says until when every invite waits for your OK.
 
@@ -217,11 +230,13 @@ Everything works. Delete the test meeting from your calendar.
 
    ![Automatic mode off](docs/screenshots/23-automatic-off.png)
 
+   ![Looking again for a message that was too new](docs/screenshots/28-looking-again.png)
+
 For the **first 3 days**, every invite it finds waits in **Needs your OK**, even the clear ones, so you can see how well it does. After that, clear invites go out on their own.
 
 Automatic mode sends to your **My IDs** group, from the account last used in **Send from**. So send one invite yourself first (Step 7).
 
-If WhatsApp's chat file can't be read, Nimantran says so and nothing else happens. Keep using **Paste an invite yourself**.
+If WhatsApp's chat file can't be read, Nimantran says so and nothing else happens. Keep using **Paste an invite**.
 
 </details>
 
@@ -232,7 +247,7 @@ If WhatsApp's chat file can't be read, Nimantran says so and nothing else happen
 <details open>
 <summary><b>Automatic mode: what it does on its own, and what waits for you</b></summary>
 
-At the times in **Schedule**, Nimantran reads the new messages in your watched chats. A message is only looked at once it is **at least 5 minutes old** (in case the sender deletes it). Each message ends up in one of three places:
+At the times in **Schedule**, Nimantran reads the new messages in your watched chats. A message is only looked at once it is **at least 5 minutes old** (in case the sender deletes it). If a check finds a message newer than that, it holds it back and **looks again by itself** as soon as it is 5 minutes old (the sidebar says "Looking again at …"), so nothing waits for the next scheduled time. Each message ends up in one of these places:
 
 | What the message is | What happens |
 |---|---|
@@ -240,15 +255,35 @@ At the times in **Schedule**, Nimantran reads the new messages in your watched c
 | An invite with **something unclear**: a weekday without a date ("Thursday"), no date, no time, a change mentioned mid-sentence, a possible cancellation | Waits in **Needs your OK** |
 | A **reply to an invite** (WhatsApp's Reply, quoting the invite) that gives a new date or time, says postponed or "later", or says cancelled | Waits in **Needs your OK**, matched to that meeting (see below) |
 | A message (not a reply) that clearly says a meeting is **postponed** | Waits in **Needs your OK**, with the meeting to pick |
-| **Not an invite**: chat, "Ok noted", questions, deadlines ("submit by 5 pm"), reminders ("starts in 10 mins"), replies like "Will attend" | Ignored. Not stored anywhere |
+| A **schedule update** about several sessions ("❌ Postponed: M/s A (11:00 AM), M/s B (12:15 PM) ✅ Will go ahead: M/s C, 3:00 PM – 4:00 PM, Conference Room") | Each session going ahead: an invite, **sent on its own** when the date and time are clear (or an update, if that session is already in your calendar at another time). Each postponed or cancelled session already in your calendar: waits in **Needs your OK** (**Mark as postponed** / **Cancel the invite**). Sessions not in your calendar: noted in **Activity** |
+| Anything else with **meeting words and a time** that isn't clear ("Can we meet tomorrow at 3 pm?", "Presentations today 3 pm, revised schedule to follow") | Waits in **Needs your OK**. Never dropped silently |
+| **Not an invite**: chat, "Ok noted", questions with no meeting and time, deadlines ("submit by 5 pm"), reminders ("starts in 10 mins"), replies like "Will attend" | Ignored. Not stored anywhere |
 
 The same invite forwarded twice, or a meeting already in your calendar, is not sent again.
 
-**Needs your OK** shows each waiting invite with the **original message**, **which chat and who sent it**, **when it came**, **why it's waiting**, and the details Nimantran read (you can correct them). Click **Send** or **Ignore**. Nothing here is ever sent without your click.
+**Needs your OK** works like an inbox. The number next to it in the sidebar says how many items wait.
+
+- **On the left, the list**, newest first. Each item shows the meeting, the chat, who sent it and when, and chips that say what it is (**Not sure**, **Trial · ready**, **Look back**, **Reply · postponed**, **Cancellation** …) and the meeting's date.
+- **On the right, the item you picked:** why it's waiting, the **original message**, and the details Nimantran read (you can correct them). Click **Send** or **Ignore** (for replies: **Send the update**, **Mark as postponed**, **Cancel the invite** or **Keep it as it is**). The next item opens by itself.
+- When nothing waits, it says **You're all caught up**.
+
+Nothing here is ever sent without your click.
 
 ![Needs your OK](docs/screenshots/15-needs-your-ok.png)
 
-**Replies to an invite.** WhatsApp records which message a reply quotes, so Nimantran knows which meeting it is about: the invite it sent from that message, or one still waiting. (For invites you pasted yourself, it matches the quoted message by title and says so: check it is the right meeting.) The card shows the quoted message, the reply, and **Meeting this is about** (change it if needed). Then:
+![All caught up](docs/screenshots/26-all-caught-up.png)
+
+**Schedule updates.** For a message like this:
+
+> Update on today's (28-12-2026) technical presentations for RFQ 4 – Example AI Services:
+> ❌ Postponed: M/s Alpha (11:00 AM), M/s Beta (12:15 PM) and M/s Gamma (1:45 PM)
+> ✅ Will go ahead: M/s Delta, 3:00 PM – 4:00 PM IST, 4th Floor Conference Room, Example Bhawan. You can also join online through the Teams link shared by e-mail.
+
+Nimantran sends **"Technical presentation: M/s Delta – RFQ 4 – Example AI Services"**, 28-12-2026, 15:00–16:00, venue "4th Floor Conference Room, Example Bhawan", with the Teams note in the description. For M/s Alpha, Beta and Gamma it looks for invites already in your calendar on that day with that name in the title: each one found waits for **Mark as postponed**; the others are listed in **Activity** ("Postponed, not in your calendar so nothing to change: …").
+
+![A schedule update](docs/screenshots/27-schedule-update.png)
+
+**Replies to an invite.** WhatsApp records which message a reply quotes, so Nimantran knows which meeting it is about: the invite it sent from that message, or one still waiting. (For invites you pasted yourself, it matches the quoted message by title and says so: check it is the right meeting.) The item shows the quoted message, the reply, and **Meeting this is about** (change it if needed). Then:
 
 | The reply says | Buttons |
 |---|---|
@@ -256,7 +291,7 @@ The same invite forwarded twice, or a meeting already in your calendar, is not s
 | Postponed, no new time ("We will have this meeting later", "Postponed, new date will be intimated") | **Mark as postponed**, or **Cancel the invite** |
 | Cancelled ("This stands cancelled", "Meeting will not be held") | **Cancel the invite**, or **Mark as postponed instead** |
 
-**Keep it as it is** changes nothing. Updates go to the same email IDs as the invite. **Mark as postponed** keeps the meeting at its old time, titled **"POSTPONED: …"**, shown as free time and with no reminder, so you remember to chase the new date. A cancelled meeting is removed from calendars and stays in **Sent invites** as a record. If a reply comes to an invite that is itself still waiting, it shows on that invite's card under **Replies since**.
+**Keep it as it is** changes nothing. Updates go to the same email IDs as the invite. **Mark as postponed** keeps the meeting at its old time, titled **"POSTPONED: …"**, shown as free time and with no reminder, so you remember to chase the new date. A cancelled meeting is removed from calendars and stays in **Sent invites** as a record. If a reply comes to an invite that is itself still waiting, it shows on that invite under **Replies since**.
 
 ![A reply to an invite](docs/screenshots/21-replies.png)
 
@@ -284,9 +319,19 @@ Good times to look back: after adding new chats to **Who's watched** (they are r
 
 ![What a look-back found](docs/screenshots/25-look-back-found.png)
 
-**Activity** lists everything it sent, updated, postponed, cancelled, skipped or looked back on, kept for 30 days.
+**Activity** lists everything it sent, updated, postponed, cancelled, skipped or looked back on, grouped by day (**Today**, **Yesterday**, then dates) and kept for 30 days. Each item that waited for you ends with how it ended:
+
+| Shown on the right | Meaning |
+|---|---|
+| **→ Sent · 23:00**, **→ Update sent**, **→ Marked postponed**, **→ Cancelled** | You clicked it, at that time. If you changed the title, it says "(sent as "…")" |
+| **→ Ignored by you** | You clicked **Ignore** or **Keep it as it is** |
+| **Still waiting · Open →** | It is still in **Needs your OK**: click to open it |
+
+The buttons at the top filter the list: **All**, **Sent & changed**, **Waited for you**, **Skipped & other**.
 
 ![Activity](docs/screenshots/16-activity.png)
+
+
 
 **Who's watched** shows what is read: the number of groups and people at the top, then searchable lists.
 
@@ -315,7 +360,7 @@ If a person's chat with you is an **older one stored by phone number**, WhatsApp
 <details>
 <summary><b>Send an invite yourself (paste and send)</b></summary>
 
-Open **Paste an invite yourself** at the bottom of the page.
+Click **Paste an invite** in the sidebar.
 
 1. **Copy** the meeting message from WhatsApp (long-press the message → **Copy**, or select the text on WhatsApp for Mac).
 2. **Paste** it into the big box on the left. In a second, the right side fills in: title, date, start and end time, venue, online link, participants, and a description (Meeting ID, passcode and anything else).
@@ -412,7 +457,7 @@ There are two ways to take a meeting you sent off everyone's calendar:
 
   ![Cancellation message](docs/screenshots/11-cancelled-message.png)
 
-- **Pick it from the list:** click **Sent invites** at the top. It lists the invites you sent that are still coming up. Click **Cancel meeting** next to one.
+- **Pick it from the list:** click **Sent invites** in the sidebar. It lists the invites you sent that are still coming up. Click **Cancel meeting** next to one.
 
   ![Sent invites](docs/screenshots/12-sent-invites.png)
 
@@ -464,8 +509,8 @@ A message that starts with **Updated:**, **Rescheduled:** or **Postponed:** is r
 |---|---|
 | **Who's watched** says WhatsApp's Mac app was not found | Install WhatsApp from the App Store or whatsapp.com, open it, link it to your phone and let it load your chats. Click **Try again**. |
 | **Who's watched** says macOS did not let Nimantran read WhatsApp's chat file | **System Settings → Privacy & Security → Full Disk Access** → switch on **Nimantran** (add it with **+** from your Applications folder). Click **Try again**. |
-| **Who's watched** says the chat file is laid out differently | WhatsApp has changed something. Automatic mode can't run until Nimantran is updated; use **Paste an invite yourself** meanwhile. |
-| Automatic mode found nothing, though an invite came | Is the Mac awake and **WhatsApp on the Mac** up to date with your phone (open it and check the message is there)? Is that chat in **Who's watched** (search **Watched groups** or **Watched people**)? If the sender shows under **No chat yet**, link their older chat. Is the message from a group that is only under **Suggested**? Add it. Was the message under 5 minutes old? Click **Check now**. |
+| **Who's watched** says the chat file is laid out differently | WhatsApp has changed something. Automatic mode can't run until Nimantran is updated; use **Paste an invite** meanwhile. |
+| Automatic mode found nothing, though an invite came | Is the Mac awake and **WhatsApp on the Mac** up to date with your phone (open it and check the message is there)? Is that chat in **Who's watched** (search **Watched groups** or **Watched people**)? If the sender shows under **No chat yet**, link their older chat. Is the message from a group that is only under **Suggested**? Add it. Was the message under 5 minutes old? The sidebar then says **Looking again at …**: it is read then by itself. The sidebar line **Read … new messages in … chats** shows the last check did read your chats. To read a message again after an update of Nimantran, use **Look back… → 1 day**. |
 | Someone you expected isn't watched | Search **Watched people** and **Suggested**. Or use **Suggest from a person** on someone in the same group and tick them |
 | A PDF invite waits with "not downloaded" | Open that chat in WhatsApp on the Mac and click the PDF once to download it. Turn on auto-download for Documents (Setup Step 8). |
 | The page doesn't open | Click the Nimantran icon in the Dock and wait 10 seconds. Still nothing? Run Setup Step 4 again. |
@@ -569,7 +614,7 @@ The file is made from the tests, so it always matches the code. To make it again
 
 ```
 npm install
-npm test                         # 76 checks: reading messages, PDFs, the page's API, sending (stand-in for Mail), automatic mode, who's watched, replies and look back (made-up WhatsApp file)
+npm test                         # 79 checks: reading messages, PDFs, the page's API, sending (stand-in for Mail), automatic mode, who's watched, replies and look back (made-up WhatsApp file)
 npm run test-cases               # writes docs/test-cases.txt: each test message and what Nimantran read from it
 INVITE_NO_MAIL=1 npm start       # run without Mail, e.g. on Linux; open http://localhost:3210
 ```
@@ -586,6 +631,10 @@ INVITE_NO_MAIL=1 npm start       # run without Mail, e.g. on Linux; open http://
 | `src/actions.js` | Send, update and cancel: shared by the Send button and automatic mode |
 | `src/meeting.js` | Turns a reading into the meeting fields shown and sent |
 | `src/whatsapp.js` | Reads WhatsApp's Mac chat file (read-only copy): chat names, group members, new messages from watched chats, downloaded documents |
+| `src/public/index.html` | The page: sidebar, inbox (`renderWaiting`), Activity grouped by day (`renderActivity`), Who's watched, Schedule, Paste an invite |
+| `src/update.js` | `readUpdate`: one message about several sessions (❌ postponed / cancelled, ✅ going ahead) |
+| `src/auto.js` (schedule updates) | `handleUpdate`, `findSession`; the safety net in `classify`; the follow-up check (`followUpDue`) |
+| `src/auto.js` (activity) | `activityView()`: each waiting line with how it ended (`resolveNote` on your decision) |
 | `src/auto.js` (look back) | `run({ lookback: { days, includePast } })`: past days again, everything waits; `handled.json` keeps what you dealt with |
 | `src/auto.js` (replies) | `replyIntent` (new time / postponed / cancelled), `findTarget` (which invite a reply is about) |
 | `src/watch.js` | Who's watched: the watched list you approve; suggestions (shared groups and their members); links; new suggestions |

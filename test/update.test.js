@@ -1,0 +1,117 @@
+'use strict';
+// Schedule updates (v2.5): one message about several sessions. All names and numbers are invented.
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { execFileSync } = require('child_process');
+
+process.env.INVITE_DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'invite-update-'));
+const { readUpdate } = require('../src/update');
+const store = require('../src/store');
+const auto = require('../src/auto');
+const senders = require('../src/senders');
+const { createMacMail, LIST_SCRIPT, SEND_SCRIPT } = require('../src/senders/mac-mail');
+const { createWhatsApp } = require('../src/whatsapp');
+const { createFakeWhatsApp } = require('./helpers/fake-whatsapp');
+
+let hasSqlite = true;
+try { execFileSync('sqlite3', ['-version']); } catch { hasSqlite = false; }
+
+const UPDATE = `Dear Sirs,
+
+Update on today's (30-12-2099) technical presentations for RFQ 9 – Example AI Services:
+
+❌ Postponed: M/s Alpha Labs (11:00 AM), M/s Beta Systems (12:15 PM) and M/s Gamma Tech (1:45 PM)
+
+✅ Will go ahead: M/s Delta Corp, 3:00 PM – 4:00 PM IST, Example 4th Floor Conference Room, Example Bhawan. You can also join online through the Teams link shared by e-mail.
+
+We will share the revised schedule for the postponed sessions shortly. Sorry for the inconvenience, and thank you for your support.
+
+Regards,
+Office PA`;
+
+test('Reading a schedule update', () => {
+  const u = readUpdate(UPDATE, new Date('2099-12-30T10:32:00+05:30'));
+  assert.equal(u.date, '2099-12-30');
+  assert.equal(u.goAhead.length, 1);
+  assert.deepEqual(u.goAhead[0], { name: 'M/s Delta Corp', start: '15:00', end: '16:00', endGiven: true, venue: 'Example 4th Floor Conference Room, Example Bhawan',
+    note: 'You can also join online through the Teams link shared by e-mail.', title: 'Technical presentation: M/s Delta Corp – RFQ 9 – Example AI Services' });
+  assert.deepEqual(u.postponed.map((x) => `${x.name} ${x.start}`), ['M/s Alpha Labs 11:00', 'M/s Beta Systems 12:15', 'M/s Gamma Tech 13:45']);
+  // other shapes
+  const v = readUpdate("Tomorrow's reviews:\n✅ Budget review 11 am, Room 2\n❌ Cancelled: HR review (3 pm)", new Date('2099-12-29T09:00:00+05:30'));
+  assert.equal(v.date, '2099-12-30');
+  assert.deepEqual([v.goAhead[0].title, v.goAhead[0].start, v.goAhead[0].venue], ['Budget review', '11:00', 'Room 2']);
+  assert.deepEqual(v.cancelled.map((x) => x.name), ['HR review']);
+  // a plain invite is not a schedule update
+  assert.equal(readUpdate('Review of Example Platform\n30 December 2099\n4:00 – 5:00pm\nRoom 5'), null);
+  assert.equal(readUpdate('Meeting postponed, new date will be intimated'), null);
+});
+
+test('A schedule update: the session going ahead is sent; postponed ones already sent wait for your OK', { skip: !hasSqlite && 'sqlite3 not installed' }, async () => {
+  const calls = [];
+  senders.setSender(createMacMail({ run: async (script, args) => { if (script === SEND_SCRIPT) calls.push({ subject: args[0], ics: fs.readFileSync(args[2], 'utf8').replace(/\r\n /g, '') }); return script === LIST_SCRIPT ? 'Gmail\tme@example.com\tTest User\n' : 'ok'; }, outbox: path.join(store.DATA, 'outbox') }));
+  store.saveGroup({ id: store.MY_IDS, members: ['me@example.com'] });
+  store.saveSettings({ sendFrom: 'me@example.com' });
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fake-wa-update-'));
+  const G = '120363000000000081@g.us';
+  const PA = { jid: '100000000000081@lid', name: 'Office PA' };
+  const wa = createFakeWhatsApp(dir).chat(G, 'Example team internal');
+  auto.setWhatsApp(createWhatsApp({ dir, snapshotDir: path.join(dir, 'snap') }));
+  auto.saveWatch([{ jid: G, name: 'Example team internal', type: 'group' }]);
+  const t0 = Date.now();
+  auto.configure({ enabled: true });
+  const s = JSON.parse(fs.readFileSync(path.join(store.DATA, 'auto.json'), 'utf8'));
+  s.trialStart = new Date(t0 - 5 * 864e5).toISOString();
+  fs.writeFileSync(path.join(store.DATA, 'auto.json'), JSON.stringify(s));
+  const at = (min) => t0 + min * 60000;
+
+  // earlier: the Alpha Labs presentation was sent
+  wa.message({ jid: G, member: PA, at: at(1), text: 'Technical presentation: M/s Alpha Labs – RFQ 9\n30 December 2099\n11:00 am – 12:00 pm\nVenue: Room 5' });
+  await auto.run({ now: new Date(at(20)) });
+  assert.equal(calls.length, 1);
+
+  wa.message({ jid: G, member: PA, at: at(30), text: UPDATE });
+  const r = await auto.run({ now: new Date(at(50)) });
+  // Delta Corp goes out on its own
+  assert.equal(r.done, 1);
+  assert.match(calls[1].ics, /SUMMARY:Technical presentation: M\/s Delta Corp – RFQ 9 – Example AI Services/);
+  assert.match(calls[1].ics, /DTSTART:20991230T093000Z/);
+  assert.match(calls[1].ics, /LOCATION:Example 4th Floor Conference Room\\, Example Bhawan/);
+  // Alpha Labs (in your calendar) waits: mark postponed / cancel; Beta and Gamma (not in your calendar) are noted
+  const pending = auto.pendingList();
+  assert.equal(pending.length, 1);
+  assert.equal(pending[0].intent, 'postpone');
+  assert.match(pending[0].target.title, /Alpha Labs/);
+  assert.ok(auto.activity().some((a) => a.type === 'skipped' && /Beta Systems \(12:15\), M\/s Gamma Tech \(13:45\)/.test(a.detail)));
+
+  // you mark it postponed; a look-back over the same message brings nothing back
+  await auto.decide(pending[0].id, { action: 'postpone' });
+  assert.match(calls[2].ics, /SUMMARY:POSTPONED: Technical presentation: M\/s Alpha Labs/);
+  const lb = await auto.run({ now: new Date(at(60)), lookback: { days: 1 } });
+  assert.equal(lb.waiting, 0);
+  assert.equal(auto.pendingList().length, 0);
+  assert.equal(calls.length, 3);
+});
+
+test('A message too new to read: looked at again by itself once it is 5 minutes old', { skip: !hasSqlite && 'sqlite3 not installed' }, async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fake-wa-followup-'));
+  const G = '120363000000000082@g.us';
+  const wa = createFakeWhatsApp(dir).chat(G, 'Example quick group');
+  auto.setWhatsApp(createWhatsApp({ dir, snapshotDir: path.join(dir, 'snap') }));
+  auto.saveWatch([{ jid: G, name: 'Example quick group', type: 'group' }]);
+  const t0 = Date.now() + 864e5;  // a fresh day, after the other test's checks
+  wa.message({ jid: G, member: { jid: '100000000000082@lid', name: 'Office PA' }, at: t0, text: 'Example vendor review 31 December 2099 2 pm, Room 7' });
+  let r = await auto.run({ now: new Date(t0 + 2 * 60000) });          // 2 minutes later: too new
+  assert.equal(r.held, 1);
+  assert.equal(r.read, 0);
+  assert.ok(Date.parse(r.followUp) >= t0 + 5 * 60000);
+  assert.equal(auto.followUpDue(new Date(t0 + 3 * 60000)), false);
+  assert.equal(auto.followUpDue(new Date(t0 + 6 * 60000)), true);
+  r = await auto.run({ now: new Date(t0 + 6 * 60000), why: 'follow-up' });
+  assert.equal(r.read, 1);
+  assert.equal(r.held, 0);
+  assert.equal(r.done, 1);
+  assert.equal(auto.followUpDue(new Date(t0 + 7 * 60000)), false);
+});

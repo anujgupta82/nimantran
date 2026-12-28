@@ -151,61 +151,182 @@
 .lookback { margin-top: 10px; padding: 10px 12px; background: var(--blue-light); border-radius: 8px; font-size: 14px; }
 .lookback .qd { min-width: 38px; padding: 4px 8px; }
 .lookback .qd.on { background: var(--blue); color: #fff; }
+/* ===================== v2.4 look: sidebar + workspace, clean lists, soft chips ===================== */
+:root { --blue: #4573d2; --blue-dark: #1e1f21; --blue-light: #eef3fd; --green: #3d8c63; --green-light: #e5f4ec;
+        --orange: #c47a12; --orange-light: #fdf1dc; --red: #d1395a; --red-light: #fde8ec; --grey: #f9f8f8;
+        --line: #edeae9; --text: #1e1f21; --muted: #6d6e6f; --coral: #f06a6a; --side: #2e2e30; --side-2: #3a3a3d; --purple: #8d6bd6; }
+body { background: #fff; font-size: 14px; letter-spacing: .1px; }
+.shell { display: flex; min-height: 100vh; }
+/* sidebar */
+.side { width: 264px; flex: 0 0 264px; background: var(--side); color: #f5f4f3; display: flex; flex-direction: column; position: sticky; top: 0; height: 100vh; overflow-y: auto; }
+.brand { display: flex; align-items: center; gap: 10px; padding: 18px 18px 14px; }
+.brand .logo { width: 32px; height: 32px; border-radius: 9px; background: linear-gradient(135deg, var(--coral), #fc979a); color: #fff; font-weight: 700; display: grid; place-items: center; font-size: 17px; }
+.brand .name { font-weight: 600; font-size: 16px; }
+.brand .ver { font-size: 11.5px; color: #a2a0a2; }
+.sidecard { margin: 4px 12px 10px; padding: 12px; background: var(--side-2); border-radius: 10px; }
+.side .switch { color: #fff; font-weight: 600; font-size: 14px; }
+.side .switch input { accent-color: var(--coral); }
+.side .onoff { margin-left: 26px; font-size: 12px; }
+.side .onoff.on { color: #7fd4a8; }
+.side .onoff.off { color: #ff8f9f; }
+.side .autostat { color: #c9c7c8; font-size: 12px; line-height: 1.65; margin-top: 8px; min-width: 0; }
+.side .autostat b { color: #fff; }
+.side .badge.trial { background: #5b4a2a; color: #ffd591; white-space: normal; }
+.nav { display: flex; flex-direction: column; padding: 4px 8px; gap: 1px; }
+.nav button { display: flex; align-items: center; gap: 10px; background: none; color: #e9e8e8; text-align: left; padding: 8px 10px; border-radius: 6px; font-size: 14px; font-weight: 500; }
+.nav button:hover { background: #ffffff14; filter: none; }
+.nav button.on { background: #ffffff24; color: #fff; }
+.nav .ic { width: 18px; text-align: center; color: #a2a0a2; font-size: 14px; }
+.nav button.on .ic { color: var(--coral); }
+.nav .lbl { flex: 1; }
+.nav .count { min-width: 20px; padding: 1px 7px; border-radius: 10px; background: var(--coral); color: #fff; font-size: 11.5px; font-weight: 700; text-align: center; }
+.navsep { margin: 14px 10px 4px; font-size: 11px; text-transform: uppercase; letter-spacing: .8px; color: #8f8d8f; }
+.sidefoot { margin-top: auto; padding: 14px 18px; }
+.side .pill { display: inline-block; font-size: 11.5px; padding: 4px 10px; border-radius: 12px; background: #ffffff1a; color: #e9e8e8; }
+.side .pill.good { background: #2f5a45; color: #bdf0d3; }
+.side .pill.warn { background: #6b4a1e; color: #ffd591; }
+/* workspace */
+.content { flex: 1; min-width: 0; padding: 0 32px 40px; }
+.topbar { display: flex; align-items: center; gap: 16px; padding: 20px 0 16px; border-bottom: 1px solid var(--line); margin-bottom: 18px; position: sticky; top: 0; background: #fff; z-index: 5; }
+.topbar h1 { font-size: 22px; font-weight: 600; margin: 0; }
+.tb-title { flex: 1; min-width: 0; }
+.tb-sub { color: var(--muted); font-size: 13px; margin-top: 3px; }
+.tb-actions { display: flex; gap: 8px; }
+/* buttons */
+button { border-radius: 6px; font-weight: 500; padding: 7px 14px; }
+button.light { background: #fff; color: var(--text); box-shadow: inset 0 0 0 1px #cfcbcb; }
+button.light:hover { background: var(--grey); filter: none; }
+button.danger { background: #fff; color: var(--red); box-shadow: inset 0 0 0 1px #f3b7c3; }
+button.danger:hover { background: var(--red-light); filter: none; }
+button.plain { color: var(--blue); }
+.status { border-radius: 8px; }
+/* the old card frame is not needed inside the workspace */
+.content .card { border-color: var(--line); border-radius: 10px; }
+details.manual { max-width: none; margin: 0; padding: 0; }
+details.manual > summary { display: none; }
+details.manual > main { padding: 0; max-width: none; }
+.lookback { background: var(--grey); border: 1px solid var(--line); margin: 0 0 14px; }
+.lookback .qd { box-shadow: inset 0 0 0 1px #cfcbcb; }
+/* chips */
+.badge { border-radius: 12px; font-weight: 500; font-size: 12px; padding: 2px 9px; white-space: nowrap; }
+.badge.sent { background: var(--green-light); color: var(--green); }
+.badge.updated, .badge.lb { background: var(--blue-light); color: #2b55ad; }
+.badge.cancelled, .badge.error { background: var(--red-light); color: var(--red); }
+.badge.waiting, .badge.trial { background: var(--orange-light); color: #8a5a0b; }
+.badge.postponed { background: #efe9fb; color: #5b3fae; }
+.badge.skipped, .badge.ignored, .badge.gone { background: #f1f0ef; color: #6d6e6f; }
+.badge.suggested, .badge.watching { background: #e3f5f3; color: #18786c; }
+/* avatars */
+.av { width: 28px; height: 28px; border-radius: 50%; display: inline-grid; place-items: center; color: #fff; font-size: 11.5px; font-weight: 700; flex: 0 0 28px; }
+/* inbox: list on the left, the chosen item on the right */
+.inbox { display: grid; grid-template-columns: minmax(300px, 380px) 1fr; gap: 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; min-height: 420px; }
+.ilist { border-right: 1px solid var(--line); background: #fff; overflow-y: auto; max-height: calc(100vh - 170px); }
+.ihead { padding: 10px 14px; font-size: 12px; color: var(--muted); border-bottom: 1px solid var(--line); background: var(--grey); }
+.irow { display: flex; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--line); cursor: pointer; align-items: flex-start; }
+.irow:hover { background: var(--grey); }
+.irow.on { background: var(--blue-light); box-shadow: inset 3px 0 0 var(--blue); }
+.irow .tt { font-weight: 600; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.irow .sub { font-size: 12px; color: var(--muted); margin-top: 3px; }
+.irow .chips { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 6px; }
+.idetail { padding: 18px 22px; overflow-y: auto; max-height: calc(100vh - 170px); }
+.idetail .wait { border: 0; padding: 0; margin: 0; }
+.idetail .wait .why { color: #8a5a0b; background: var(--orange-light); padding: 8px 12px; border-radius: 8px; font-weight: 500; }
+.idetail .wait pre { background: var(--grey); border: 1px solid var(--line); }
+.idetail .wait .btns { padding-top: 14px; border-top: 1px solid var(--line); margin-top: 16px; flex-wrap: wrap; }
+.idetail h2.dt { font-size: 20px; margin: 0 0 4px; color: var(--text); }
+@media (max-width: 1000px) { .inbox { grid-template-columns: 1fr; } .ilist { border-right: 0; max-height: 300px; } }
+/* empty states */
+.empty { text-align: center; padding: 60px 20px; color: var(--muted); }
+.empty .big { width: 72px; height: 72px; border-radius: 50%; margin: 0 auto 14px; display: grid; place-items: center; font-size: 32px; background: var(--green-light); color: var(--green); }
+.empty h3 { color: var(--text); margin: 0 0 6px; font-size: 17px; }
+/* activity grouped by day */
+.day { font-size: 12px; text-transform: uppercase; letter-spacing: .7px; color: var(--muted); margin: 18px 0 6px; font-weight: 600; }
+.day:first-child { margin-top: 0; }
+.arow { display: grid; grid-template-columns: 32px 1fr auto; gap: 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; margin-bottom: 6px; align-items: start; }
+.arow:hover { background: var(--grey); }
+.arow .ico { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 700; }
+.arow .tt { font-weight: 600; }
+.arow .sub { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+.arow .det { font-size: 13px; color: #464748; margin-top: 4px; }
+.arow .rt { text-align: right; font-size: 12px; color: var(--muted); white-space: nowrap; display: flex; flex-direction: column; gap: 5px; align-items: flex-end; }
+.arow .open { cursor: pointer; }
+.afilter { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+.afilter button { background: #fff; color: var(--muted); box-shadow: inset 0 0 0 1px var(--line); padding: 5px 12px; border-radius: 16px; font-size: 12.5px; }
+.afilter button.on { background: var(--text); color: #fff; box-shadow: none; }
+/* other lists */
+.chatlist { border-color: var(--line); border-radius: 10px; }
+.chatrow { border-bottom-color: var(--line); padding: 9px 14px; }
+table.act td, table.act th { border-bottom-color: var(--line); padding: 9px 10px; }
+table.act th { font-size: 12px; color: var(--muted); font-weight: 600; }
+.content .tabs { border-bottom: 1px solid var(--line); gap: 2px; }
+.content .tabs button { background: none; box-shadow: none; color: var(--muted); border-radius: 0; border-bottom: 2px solid transparent; padding: 8px 12px; }
+.content .tabs button.on { color: var(--text); border-bottom-color: var(--coral); background: none; box-shadow: none; }
+.panel .tabs button.on { border-bottom-color: var(--coral); color: var(--text); }
+.content .tabpane { border: 0; padding: 0; border-radius: 0; background: none; }
 </style>
 </head>
 <body>
-<header>
-  <div>
-    <h1>Nimantran <span style="font-weight:400;opacity:.85;font-size:15px">· Meeting Invite</span></h1>
-    <div class="sub">Meeting invites from WhatsApp to your calendar · <span id="version"></span></div>
+<div class="shell">
+<!-- SIDEBAR: automatic mode, its status, and where to go -->
+<aside class="side">
+  <div class="brand">
+    <div class="logo">N</div>
+    <div><div class="name">Nimantran</div><div class="ver" id="version"></div></div>
   </div>
-  <div class="spacer"></div>
-  <span class="pill" id="senderPill">Sending: …</span>
-  <button onclick="openPanel('sent')">Sent invites</button>
-  <button onclick="openPanel('ids')">Email IDs &amp; groups</button>
-  <button onclick="openPanel('settings')">Settings</button>
-</header>
+  <div class="sidecard">
+    <div class="autoswitch">
+      <label class="switch"><input type="checkbox" id="autoOn"> Automatic mode</label>
+      <div class="onoff" id="autoOnOff"></div>
+    </div>
+    <div class="autostat" id="autoStat">Loading…</div>
+  </div>
+  <nav class="nav">
+    <button data-atab="waiting" class="on"><span class="ic">◎</span><span class="lbl">Needs your OK</span><span class="count hidden" id="waitCount">0</span></button>
+    <button data-atab="activity"><span class="ic">≡</span><span class="lbl">Activity</span></button>
+    <button data-atab="watch"><span class="ic">◉</span><span class="lbl">Who's watched</span></button>
+    <button data-atab="schedule"><span class="ic">◷</span><span class="lbl">Schedule</span></button>
+    <div class="navsep">Send it yourself</div>
+    <button data-view="paste" id="navPaste"><span class="ic">✎</span><span class="lbl">Paste an invite</span></button>
+    <button onclick="openPanel('sent')"><span class="ic">✓</span><span class="lbl">Sent invites</span></button>
+    <div class="navsep">Set up</div>
+    <button onclick="openPanel('ids')"><span class="ic">@</span><span class="lbl">Email IDs &amp; groups</span></button>
+    <button onclick="openPanel('settings')"><span class="ic">⚙</span><span class="lbl">Settings</span></button>
+  </nav>
+  <div class="sidefoot"><span class="pill" id="senderPill">Sending: …</span></div>
+</aside>
 
-<!-- AUTOMATIC MODE (v2.0): the main view -->
-<div class="auto">
-  <div class="card">
-    <div class="autobar">
-      <div class="autoswitch">
-        <label class="switch"><input type="checkbox" id="autoOn"> Automatic mode</label>
-        <div class="onoff" id="autoOnOff"></div>
-      </div>
-      <div class="autostat" id="autoStat">Loading…</div>
-      <div style="display:flex;gap:6px;flex-wrap:wrap">
-        <button class="light" id="runNow">Check now</button>
-        <button class="light" id="lookBtn">Look back…</button>
-      </div>
+<!-- MAIN: the view chosen in the sidebar -->
+<div class="content">
+  <div class="topbar">
+    <div class="tb-title">
+      <h1 id="viewTitle">Needs your OK</h1>
+      <div class="tb-sub" id="viewSub"></div>
     </div>
-    <div class="lookback hidden" id="lookPane">
-      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px">
-        <b>Look back:</b> read the last
-        <button class="light qd" data-days="3">3</button><button class="light qd" data-days="5">5</button><button class="light qd" data-days="7">7</button>
-        <input type="number" id="lookDays" min="1" max="30" value="3" style="width:70px"> days of your watched chats
-        <label class="check" style="margin:0"><input type="checkbox" id="lookPast"> Include meetings already over</label>
-        <button id="lookGo">Look back now</button>
-        <button class="light" id="lookClose">Close</button>
-      </div>
-      <p class="muted" style="margin:6px 0 0">Everything found waits in <b>Needs your OK</b>, even clear invites. Meetings already in your calendar, and messages you already sent, cancelled or ignored, are left out. Only the chats in <b>Who's watched</b> are read. Up to 30 days.</p>
+    <div class="tb-actions" id="autoActions">
+      <button class="light" id="lookBtn">Look back…</button>
+      <button id="runNow">Check now</button>
     </div>
-    <div class="status" id="autoMsg"></div>
-    <div class="tabs" role="tablist">
-      <button data-atab="waiting" class="on">Needs your OK<span class="count hidden" id="waitCount">0</span></button>
-      <button data-atab="activity">Activity</button>
-      <button data-atab="watch">Who's watched</button>
-      <button data-atab="schedule">Schedule</button>
+  </div>
+  <div class="lookback hidden" id="lookPane">
+    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px">
+      <b>Look back:</b> read the last
+      <button class="light qd" data-days="3">3</button><button class="light qd" data-days="5">5</button><button class="light qd" data-days="7">7</button>
+      <input type="number" id="lookDays" min="1" max="30" value="3" style="width:70px"> days of your watched chats
+      <label class="check" style="margin:0"><input type="checkbox" id="lookPast"> Include meetings already over</label>
+      <button id="lookGo">Look back now</button>
+      <button class="plain" id="lookClose">Close</button>
     </div>
+    <p class="muted" style="margin:6px 0 0">Everything found waits in <b>Needs your OK</b>, even clear invites. Meetings already in your calendar, and messages you already sent, cancelled or ignored, are left out. Only the chats in <b>Who's watched</b> are read. Up to 30 days.</p>
+  </div>
+  <div class="status" id="autoMsg"></div>
+  <div class="view" id="autoView">
     <div class="tabpane" id="atab-waiting"></div>
     <div class="tabpane hidden" id="atab-activity"></div>
     <div class="tabpane hidden" id="atab-watch"></div>
     <div class="tabpane hidden" id="atab-schedule"></div>
   </div>
-</div>
-
-<details class="manual" id="manualPane">
+<div class="view hidden" id="pasteView">
+<details class="manual" id="manualPane" open>
 <summary>Paste an invite yourself</summary>
 <main>
   <!-- LEFT: paste, then who it goes to -->
@@ -289,6 +410,9 @@
   </section>
 </main>
 </details>
+</div><!-- /pasteView -->
+</div><!-- /content -->
+</div><!-- /shell -->
 
 <div class="sentcover" id="sentCover"></div>
 <div class="sentbox" id="sentBox" role="alertdialog" aria-labelledby="sentHead">
@@ -800,8 +924,29 @@ function fmtTime(iso) {
   const d = new Date(iso);
   return d.toLocaleDateString('en-GB', { weekday: 'short' }) + ' ' + d.toLocaleDateString('en-GB').replace(/\//g, '-') + ', ' + d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 }
+const VIEW_TEXT = {
+  waiting: ['Needs your OK', 'Invites Nimantran isn\'t sure about, replies to invites and look-back finds. Nothing here is sent without your click.'],
+  activity: ['Activity', 'Everything Nimantran did, and how each item that waited for you ended. Kept for 30 days.'],
+  watch: ['Who\'s watched', 'Only these chats are read. Suggestions help you choose who to add.'],
+  schedule: ['Schedule', 'When Nimantran checks your watched chats.'],
+  paste: ['Paste an invite', 'Paste a meeting message or drop a PDF or Word file, check the details, and send.'],
+};
+function setView(v) {
+  $('viewTitle').textContent = VIEW_TEXT[v][0];
+  $('viewSub').textContent = VIEW_TEXT[v][1];
+  $('autoView').classList.toggle('hidden', v === 'paste');
+  $('pasteView').classList.toggle('hidden', v !== 'paste');
+  $('autoActions').classList.toggle('hidden', v === 'paste');
+  if (v === 'paste') $('lookPane').classList.add('hidden');
+  $('navPaste').classList.toggle('on', v === 'paste');
+}
+$('navPaste').addEventListener('click', () => {
+  document.querySelectorAll('[data-atab]').forEach((b) => b.classList.remove('on'));
+  setView('paste'); $('manualPane').open = true; window.scrollTo(0, 0);
+});
 function showAutoTab(t) {
   autoTab = t;
+  setView(t);
   document.querySelectorAll('[data-atab]').forEach((b) => b.classList.toggle('on', b.dataset.atab === t));
   ['waiting', 'activity', 'watch', 'schedule'].forEach((x) => $('atab-' + x).classList.toggle('hidden', x !== t));
   ({ waiting: renderWaiting, activity: renderActivity, watch: renderWatch, schedule: renderSchedule })[t]();
@@ -826,6 +971,8 @@ async function autoLoad() {
       const r = st.lastResult;
       parts.push(`Last check: ${fmtTime(st.lastRun)}${r.lookback ? ` (looked back ${r.lookback} day${r.lookback === 1 ? '' : 's'})` : ''}`);
       parts.push(`Result: ${r.done} done, ${r.waiting} need your OK${r.skipped ? `, ${r.skipped} already in calendar` : ''}`);
+      if (r.read != null) parts.push(`Read ${r.read} new message${r.read === 1 ? '' : 's'}${r.chats ? ` in ${r.chats} chat${r.chats === 1 ? '' : 's'}` : ''}${r.held ? `; ${r.held} too new (under 5 min)` : ''}`);
+      if (st.followUp && Date.parse(st.followUp) > Date.now()) parts.push(`<b>Looking again at ${hhmm(st.followUp)}</b> for the newest message${r.held === 1 ? '' : 's'}`);
     }
   }
   let html = parts.map((x) => `<div>${x}</div>`).join('');
@@ -874,19 +1021,76 @@ $('runNow').addEventListener('click', async () => {
   try {
     const r = (await api('POST', '/api/auto/run')).result;
     await autoLoad();
-    if (!r.error) status('autoMsg', 'good', `Checked. ${r.done} done, ${r.waiting} need your OK${r.skipped ? `, ${r.skipped} already in your calendar` : ''}.`);
+    if (!r.error) status('autoMsg', 'good', `Checked. Read ${r.read} new message${r.read === 1 ? '' : 's'}${r.chats ? ` in ${r.chats} chat${r.chats === 1 ? '' : 's'}` : ''}: ${r.done} done, ${r.waiting} need your OK${r.skipped ? `, ${r.skipped} already in your calendar` : ''}.`
+      + (r.held ? ` ${r.held} message${r.held === 1 ? ' is' : 's are'} under 5 minutes old: Nimantran looks again at ${hhmm(r.followUp)} by itself.` : ''));
     showAutoTab(r.waiting ? 'waiting' : autoTab);
   } catch (e) { status('autoMsg', 'bad', e.message); }
   $('runNow').disabled = false;
 });
 
 // ----- Needs your OK -----
+// ----- small look helpers: avatars with initials, short dates -----
+const AV_COLOURS = ['#f06a6a', '#4573d2', '#3d8c63', '#e0a23b', '#8d6bd6', '#2fb5ac', '#d1395a', '#ef8a3c', '#aa62e3', '#5a9e48'];
+function avatar(name) {
+  const n = String(name || '?').replace(/[^\p{L}\s]/gu, ' ').trim();
+  const parts = n.split(/\s+/).filter(Boolean);
+  const ini = ((parts[0] || '?')[0] + (parts[1] ? parts[1][0] : '')).toUpperCase();
+  let h = 0; for (const ch of String(name || '')) h = (h * 31 + ch.codePointAt(0)) >>> 0;
+  return el('span', { class: 'av', style: `background:${AV_COLOURS[h % AV_COLOURS.length]}`, title: name || '' }, ini);
+}
+function fmtDay(ymd) {
+  if (!ymd) return '';
+  const [y, m, d] = ymd.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return dt.toLocaleDateString('en-GB', { weekday: 'short', timeZone: 'UTC' }) + ' ' + String(d).padStart(2, '0') + '-' + String(m).padStart(2, '0') + (y !== new Date().getFullYear() ? '-' + y : '');
+}
+function hhmm(iso) { return iso ? new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : ''; }
+function itemTitle(p) {
+  const m = p.meeting || {};
+  if (p.kind === 'reply') return String((p.target && p.target.title) || m.title || 'A meeting').replace(/^\s*postponed\s*[:\-–]\s*/i, '');
+  if (p.kind === 'cancel') return (p.cancelOf && p.cancelOf.title) || m.title || 'A cancellation';
+  return m.title || '(no title yet)';
+}
+function kindChip(p) {
+  if (p.kind === 'reply') return el('span', { class: 'badge ' + ({ update: 'updated', postpone: 'postponed', cancel: 'cancelled' }[p.intent] || 'waiting') },
+    (p.quoted ? { update: 'Reply · new time', postpone: 'Reply · postponed', cancel: 'Reply · cancelled' } : { update: 'New time', postpone: 'Postponed', cancel: 'Cancelled' })[p.intent] || 'Reply');
+  if (p.kind === 'cancel') return el('span', { class: 'badge cancelled' }, 'Cancellation');
+  if (p.lookback) return el('span', { class: 'badge lb' }, 'Look back');
+  if (p.trial) return el('span', { class: 'badge trial' }, 'Trial · ready');
+  return el('span', { class: 'badge waiting' }, 'Not sure');
+}
+
+// ----- Needs your OK: list on the left, the chosen item on the right -----
+let waitSel = null;
 async function renderWaiting() {
   const pane = $('atab-waiting');
   let items = [];
   try { items = (await api('GET', '/api/pending')).items; } catch (e) { pane.replaceChildren(el('p', {}, e.message)); return; }
-  if (!items.length) { pane.replaceChildren(el('p', { class: 'muted' }, 'Nothing is waiting for you. Invites Nimantran is not sure about will appear here, and nothing here is ever sent without your click.')); return; }
-  pane.replaceChildren(...items.map(waitCard));
+  if (!items.length) {
+    pane.replaceChildren(el('div', { class: 'empty' }, el('div', { class: 'big' }, '✓'), el('h3', {}, "You're all caught up"),
+      el('p', {}, 'Invites Nimantran isn\'t sure about, replies to invites and look-back finds will appear here.', el('br'), 'Nothing here is ever sent without your click.'),
+      el('p', {}, el('button', { class: 'light', onclick: () => showAutoTab('activity') }, 'See what happened in Activity'))));
+    return;
+  }
+  items = items.slice().sort((a, b) => Date.parse(b.receivedAt || b.createdAt) - Date.parse(a.receivedAt || a.createdAt));
+  if (!items.some((p) => p.id === waitSel)) waitSel = items[0].id;
+  const sel = items.find((p) => p.id === waitSel);
+  const rows = items.map((p) => {
+    const m = p.meeting || {};
+    const sender = String(p.sender || p.chat || '').split(',')[0].trim();
+    const over = m.date && Date.parse(`${m.date}T${m.end || '23:59'}:00+05:30`) < Date.now();
+    return el('div', { class: 'irow' + (p.id === waitSel ? ' on' : ''), 'data-id': p.id, onclick: () => { waitSel = p.id; renderWaiting(); } },
+      avatar(sender),
+      el('div', { style: 'flex:1;min-width:0' },
+        el('div', { class: 'tt' }, itemTitle(p)),
+        el('div', { class: 'sub' }, [p.chat, sender !== p.chat ? sender : '', fmtTime(p.receivedAt)].filter(Boolean).join(' · ')),
+        el('div', { class: 'chips' }, kindChip(p),
+          m.date ? el('span', { class: 'badge ' + (over ? 'cancelled' : 'gone') }, (over ? 'Was ' : '') + fmtDay(m.date) + (m.start ? ' · ' + m.start : '')) : el('span', { class: 'badge gone' }, 'No date'),
+          (p.replies || []).length ? el('span', { class: 'badge postponed' }, `${p.replies.length} repl${p.replies.length === 1 ? 'y' : 'ies'}`) : '')));
+  });
+  const detail = el('div', { class: 'idetail' }, el('h2', { class: 'dt' }, itemTitle(sel)), waitCard(sel));
+  pane.replaceChildren(el('div', { class: 'inbox' },
+    el('div', { class: 'ilist' }, el('div', { class: 'ihead' }, `${items.length} waiting for you · newest first`), ...rows), detail));
 }
 function waitCard(p) {
   const m = p.meeting || {};
@@ -988,15 +1192,57 @@ async function ignoreWait(p) {
 }
 
 // ----- Activity -----
+// ----- Activity: grouped by day, each waiting item shows how it ended -----
+let actFilter = 'all';
+const ACT_ICON = { sent: ['✓', '#3d8c63', '#e5f4ec'], updated: ['↻', '#2b55ad', '#eef3fd'], cancelled: ['✕', '#d1395a', '#fde8ec'], postponed: ['⏸', '#5b3fae', '#efe9fb'],
+  waiting: ['●', '#c47a12', '#fdf1dc'], ignored: ['–', '#6d6e6f', '#f1f0ef'], skipped: ['=', '#6d6e6f', '#f1f0ef'], error: ['!', '#d1395a', '#fde8ec'],
+  lookback: ['⟲', '#2b55ad', '#eef3fd'], suggested: ['✚', '#18786c', '#e3f5f3'], watching: ['◉', '#18786c', '#e3f5f3'] };
+const OUTCOME_LABEL = { sent: 'Sent', updated: 'Update sent', cancelled: 'Cancelled', postponed: 'Marked postponed', ignored: 'Ignored by you' };
+const ACT_FILTERS = [['all', 'All'], ['done', 'Sent & changed'], ['waiting', 'Waited for you'], ['other', 'Skipped & other']];
+const inFilter = (a) => actFilter === 'all' || (actFilter === 'done' ? ['sent', 'updated', 'cancelled', 'postponed'].includes(a.type)
+  : actFilter === 'waiting' ? a.type === 'waiting' : !['sent', 'updated', 'cancelled', 'postponed', 'waiting'].includes(a.type));
+function dayLabel(iso) {
+  const d = new Date(iso), t = new Date();
+  const key = (x) => x.toDateString();
+  if (key(d) === key(t)) return 'Today';
+  const y = new Date(t); y.setDate(t.getDate() - 1);
+  if (key(d) === key(y)) return 'Yesterday';
+  return fmtTime(iso).split(',')[0];
+}
 async function renderActivity() {
   const pane = $('atab-activity');
-  const items = (await api('GET', '/api/activity')).items;
-  if (!items.length) { pane.replaceChildren(el('p', { class: 'muted' }, 'Nothing yet. Every invite Nimantran sends, updates or cancels on its own shows here (kept for 30 days).')); return; }
-  pane.replaceChildren(el('table', { class: 'act' },
-    el('thead', {}, el('tr', {}, ...['When', '', 'Meeting', 'From', 'Details'].map((h) => el('th', {}, h)))),
-    el('tbody', {}, ...items.map((a) => el('tr', {}, el('td', {}, fmtTime(a.at)), el('td', {}, el('span', { class: 'badge ' + a.type }, TYPE_LABEL[a.type] || a.type)),
-      el('td', {}, el('b', {}, a.title || ''), a.when ? el('div', { class: 'muted' }, a.when) : ''), el('td', {}, [a.chat, a.sender && a.sender !== a.chat ? a.sender : ''].filter(Boolean).join(' · ')),
-      el('td', { class: 'muted' }, a.detail || ''))))));
+  const all = (await api('GET', '/api/activity')).items;
+  if (!all.length) { pane.replaceChildren(el('div', { class: 'empty' }, el('div', { class: 'big', style: 'background:#eef3fd;color:#2b55ad' }, '≡'), el('h3', {}, 'Nothing yet'), el('p', {}, 'Everything Nimantran sends, updates, cancels or asks you about shows here, kept for 30 days.'))); return; }
+  const filters = el('div', { class: 'afilter' }, ...ACT_FILTERS.map(([k, label]) => el('button', { class: actFilter === k ? 'on' : '', onclick: () => { actFilter = k; renderActivity(); } },
+    `${label} (${all.filter((a) => { const f = actFilter; actFilter = k; const r = inFilter(a); actFilter = f; return r; }).length})`)));
+  const items = all.filter(inFilter);
+  const out = [filters];
+  let day = null;
+  for (const a of items) {
+    const dl = dayLabel(a.at);
+    if (dl !== day) { out.push(el('div', { class: 'day' }, dl)); day = dl; }
+    const [ic, fg, bg] = ACT_ICON[a.type] || ['•', '#6d6e6f', '#f1f0ef'];
+    let right;
+    if (a.type === 'waiting') {
+      right = a.open
+        ? el('span', { class: 'badge waiting open', style: 'cursor:pointer', onclick: () => { waitSel = a.pendingId; showAutoTab('waiting'); } }, 'Still waiting · Open →')
+        : a.outcome && a.outcome !== 'gone'
+          ? el('span', { class: 'badge ' + a.outcome }, `→ ${OUTCOME_LABEL[a.outcome] || a.outcome}${a.outcomeAt ? ' · ' + hhmm(a.outcomeAt) : ''}`)
+          : el('span', { class: 'badge gone' }, 'No longer waiting');
+    }
+    const label = a.type === 'waiting' ? (a.open ? 'Needs your OK' : 'Waited for your OK') : (TYPE_LABEL[a.type] || a.type);
+    const from = [a.chat, a.sender && a.sender !== a.chat ? a.sender : ''].filter(Boolean).join(' · ');
+    const renamed = a.type === 'waiting' && a.outcomeTitle && a.outcomeTitle !== a.title ? ` (sent as "${a.outcomeTitle}")` : '';
+    out.push(el('div', { class: 'arow' },
+      el('div', { class: 'ico', style: `color:${fg};background:${bg}` }, ic),
+      el('div', { style: 'min-width:0' },
+        el('div', {}, el('span', { class: 'tt' }, (a.title || label) + renamed), a.when ? el('span', { class: 'muted' }, '  ·  ' + a.when) : ''),
+        el('div', { class: 'sub' }, [label, from].filter(Boolean).join(' · ')),
+        a.detail ? el('div', { class: 'det' }, a.detail) : ''),
+      el('div', { class: 'rt' }, hhmm(a.at), right || '')));
+  }
+  if (!items.length) out.push(el('p', { class: 'muted' }, 'Nothing of this kind in the last 30 days.'));
+  pane.replaceChildren(...out);
 }
 
 // ----- Who's watched (v2.1): the watched list is only what you approved; suggestions help -----

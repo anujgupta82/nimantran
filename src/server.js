@@ -119,7 +119,7 @@ function createApp() {
   app.post('/api/watch/link', wrap((req, res) => ok(res, { rules: W.link((req.body || {}).memberJid, (req.body || {}).chatJid) })));
   app.get('/api/pending', wrap((req, res) => ok(res, { items: auto.pendingList().slice().reverse() })));
   app.post('/api/pending/:id', wrap(async (req, res) => ok(res, await auto.decide(req.params.id, req.body || {}))));
-  app.get('/api/activity', wrap((req, res) => ok(res, { items: auto.activity().slice().reverse() })));
+  app.get('/api/activity', wrap((req, res) => ok(res, { items: auto.activityView() })));
 
   app.get('/api/sent', wrap((req, res) => ok(res, { invites: sentlog.cancellable() })));
 

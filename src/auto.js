@@ -17,6 +17,7 @@ const path = require('path');
 const store = require('./store');
 const sentlog = require('./sentlog');
 const { parse, splitNumbered, findWhen, fmtIST } = require('./parser');
+const { readUpdate } = require('./update');
 const { planJobs } = require('./bundler');
 const { extractText } = require('./extract');
 const { meetingFromParse, earlierFor } = require('./meeting');
@@ -73,10 +74,11 @@ const isHandled = (key, map = handledMap()) => Boolean(map[key] || sentlog.uidFo
 
 function addPending(p) {
   const l = pendingList();
-  if (l.some((x) => x.key === p.key)) return false;
-  l.push({ id: 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), createdAt: new Date().toISOString(), ...p });
+  if (l.some((x) => x.key === p.key)) return null;
+  const id = 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  l.push({ id, createdAt: new Date().toISOString(), ...p });
   savePending(l);
-  return true;
+  return id;
 }
 
 // ---------- activity (30 days) ----------
@@ -88,6 +90,34 @@ function note(type, fields) {
   const l = activity();
   l.push({ at: new Date().toISOString(), type, ...fields });
   writeJson('activity.json', l.slice(-2000));
+}
+// when you decide on a waiting item, its "waiting" line in Activity records how it ended
+function resolveNote(pendingId, outcome, title) {
+  if (!pendingId) return;
+  const l = activity();
+  let changed = false;
+  for (const a of l) if (a.type === 'waiting' && a.pendingId === pendingId && !a.outcome) { a.outcome = outcome; a.outcomeAt = new Date().toISOString(); if (title) a.outcomeTitle = title; changed = true; }
+  if (changed) writeJson('activity.json', l.slice(-2000));
+}
+const OUTCOME_TYPES = ['sent', 'updated', 'ignored', 'cancelled', 'postponed'];
+/**
+ * Activity for the page: each "waiting" line says whether it is still waiting (open) or how it ended. Lines from
+ * before 2.4 have no link to their item: they are matched to a later decision from the same chat and sender.
+ */
+function activityView() {
+  const l = activity();
+  const open = new Set(pendingList().map((p) => p.id));
+  const used = new Set();
+  return l.map((a, i) => {
+    if (a.type !== 'waiting') return a;
+    if (a.pendingId && open.has(a.pendingId)) return { ...a, open: true };
+    if (a.outcome) return a;
+    const later = l.findIndex((b, j) => j > i && !used.has(j) && OUTCOME_TYPES.includes(b.type) && /your OK|Ignored by you/.test(b.detail || '')
+      && b.chat === a.chat && (b.sender === a.sender || !a.sender));
+    if (later < 0) return { ...a, outcome: 'gone' };
+    used.add(later);
+    return { ...a, outcome: l[later].type, outcomeAt: l[later].at, outcomeTitle: l[later].title };
+  }).reverse();
 }
 
 // ---------- schedule (times are India Standard Time) ----------
@@ -113,6 +143,11 @@ function isDue(now = new Date()) {
   const due = latestDue(now, s.schedule);
   return Boolean(due && (!s.lastRun || Date.parse(s.lastRun) < due.getTime()));
 }
+// a quick extra check once messages held back as too new are 5 minutes old (so they don't wait for the next scheduled time)
+function followUpDue(now = new Date()) {
+  const s = state();
+  return Boolean(s.enabled && s.followUp && now.getTime() >= Date.parse(s.followUp));
+}
 function cleanSchedule(list) {
   const out = String(Array.isArray(list) ? list.join(',') : list || '').split(/[\s,;]+/).filter(Boolean).map((t) => {
     const m = /^(\d{1,2})(?::|\.)?(\d{2})?$/.exec(t.trim());
@@ -123,12 +158,14 @@ function cleanSchedule(list) {
 }
 
 // ---------- sure / unsure / ignore ----------
-const INVITE_SIGN_RE = /\b(meeting|meet|review|discussion|call|session|sync|workshop|training|presentation|interview|conference|webinar|vc|briefing|demo|consultation|committee|board|inauguration|address|keynote|seminar|orientation|invitation|invite|agenda)\b/i;
+// plurals count too ("presentations", "meetings")
+const INVITE_SIGN_RE = /\b(meeting|meet|review|discussion|call|session|sync|workshop|training|presentation|interview|conference|webinar|vc|briefing|demo|consultation|committee|board|inauguration|address|keynote|seminar|orientation|invitation|invite|agenda)s?\b/i;
 const DETAILS_SIGN_RE = /\b(meeting id|passcode|join|teams\.microsoft|meet\.google|zoom\.us|webex|venue|room|hall|bhawan|bhavan|o\/o)\b/i;
 const DEADLINE_RE = /\b(due|deadline|submit|submission|last date|send (?:it|the|your)|share (?:it|the|your)|by eod)\b/i;
 const REMINDER_RE = /\b(starts? in|starting (?:in|now)|in \d+\s*(?:min|mins|minutes)|join now|reminder)\b/i;
 const CLEAR_CANCEL_RE = /(^\s*cancel+ed\s*[:\-–])|\b(stands? cancel+ed|has been cancel+ed|have been cancel+ed|is cancel+ed|stand cancel+ed|is called off|has been called off)\b/im;
-const ACK_RE = /^(?:(?:ok(?:ay)?|noted|thanks?|thank you|ty|sure|yes|yes sir|no|done|received|will do|will attend|attending|fine|great|good|right|alright|got it|sir|ma'?am|madam|ji|👍|🙏|✅|[.!,\s])+)$/iu;
+// short replies that are never part of an invite ("Yes mam", "Noted with thanks 🙏🏻", "Ok sir ji")
+const ACK_RE = /^(?:(?:ok(?:ay)?|okk+|kk?|noted|thanks?|thank you|thanku|thnx|ty|sure|yes|yeah|yep|ya|haan|han|no|nope|done|received|will do|will attend|i will attend|attending|will join|i will join|joining|fine|great|good|right|alright|got it|with thanks|sir|sirji|ma'?a?m|madam|mam|ji|please|pls|plz|noted with thanks|acknowledged|\p{Extended_Pictographic}|\p{Emoji_Modifier}|\u200d|\ufe0f|[.!,\s])+)$/iu;
 const GENERIC_TITLE_RE = /^(meeting|untitled meeting|call|discussion|review|sync|vc)?$/i;
 
 /**
@@ -136,12 +173,22 @@ const GENERIC_TITLE_RE = /^(meeting|untitled meeting|call|discussion|review|sync
  * Returns { verdict: 'sure' | 'unsure' | 'ignore', reason }
  */
 function classify(m, text, hasDoc) {
+  const c = classifyRaw(m, text, hasDoc);
+  // safety net: a message with meeting words and a time is never dropped silently; it waits for the user's OK
+  const t = String(text || '');
+  if (c.verdict === 'ignore' && !['Empty', 'A reminder', 'Cancels a meeting not sent from here'].includes(c.reason)
+      && INVITE_SIGN_RE.test(t) && findWhen(t, new Date()).start && !ACK_RE.test(t.trim())) {
+    return { verdict: 'unsure', reason: `Mentions a meeting and a time, but isn't clear (${c.reason.toLowerCase()}): please check` };
+  }
+  return c;
+}
+function classifyRaw(m, text, hasDoc) {
   const t = String(text || '').trim();
   const sign = hasDoc || INVITE_SIGN_RE.test(t) || DETAILS_SIGN_RE.test(t) || Boolean(m.link || m.venue);
   if (!t && !hasDoc) return { verdict: 'ignore', reason: 'Empty' };
   if (/\?\s*$/.test(t) && !hasDoc) return { verdict: 'ignore', reason: 'A question' };
   if (REMINDER_RE.test(t)) return { verdict: 'ignore', reason: 'A reminder' };
-  if (DEADLINE_RE.test(t) && !(m.link || /meeting id|passcode/i.test(t))) return { verdict: 'ignore', reason: 'A deadline, not a meeting' };
+  if (DEADLINE_RE.test(t) && !(m.link || /meeting id|passcode/i.test(t)) && !sign) return { verdict: 'ignore', reason: 'A deadline, not a meeting' };
   if (m.cancel) {
     if (!m.cancelOf) return { verdict: 'ignore', reason: 'Cancels a meeting not sent from here' };
     if (CLEAR_CANCEL_RE.test(t)) return { verdict: 'sure', reason: 'Clear cancellation' };
@@ -157,6 +204,81 @@ function classify(m, text, hasDoc) {
   if (!m.title || GENERIC_TITLE_RE.test(m.title.trim())) return { verdict: 'unsure', reason: 'No clear title' };
   if ((m.warnings || []).some((w) => /match|is a /i.test(w))) return { verdict: 'unsure', reason: "The date and weekday don't match" };
   return { verdict: 'sure', reason: 'Date, time and title are clear' };
+}
+
+// ---------- schedule updates: several sessions in one message (postponed / cancelled / going ahead) ----------
+// a sent invite for this session: its name in the title, on that date
+function findSession(it, date) {
+  const key = sentlog.titleKey(String(it.name || '').replace(/^\s*m\/s\.?\s*/i, ''));
+  if (!key) return null;
+  return sentlog.cancellable().find((r) => (!date || fmtIST(new Date(r.start)).iso.slice(0, 10) === date) && ` ${sentlog.titleKey(r.title)} `.includes(` ${key} `)) || null;
+}
+const plusHour = (hm) => { const [h, m] = hm.split(':').map(Number); const x = Math.min(h * 60 + m + 60, 23 * 60 + 59); return `${String(Math.floor(x / 60)).padStart(2, '0')}:${String(x % 60).padStart(2, '0')}`; };
+
+async function handleUpdate(su, job, chat, ctx) {
+  const first = job.msgs[0];
+  const baseKey = job.msgs.map((x) => x.key).join('|');
+  const sender = [...new Set(job.msgs.map((x) => x.sender))].join(', ');
+  const original = job.originalText;
+  const label = su.kind + (su.subject ? ' – ' + su.subject : '');
+  // postponed / cancelled sessions: those already in your calendar wait for your OK (mark postponed / cancel)
+  const notInCalendar = [];
+  for (const [list, intent] of [[su.postponed, 'postpone'], [su.cancelled, 'cancel']]) {
+    for (const it of list) {
+      const key = `${baseKey}#${intent}:${sentlog.titleKey(it.name)}`;
+      if (isHandled(key, ctx.handled || undefined)) { ctx.already++; continue; }
+      const row = findSession(it, su.date);
+      if (!row) { notInCalendar.push(`${it.name}${it.start ? ' (' + it.start + ')' : ''}`); continue; }
+      replyPending({ msg: { ...first, key, text: original }, chat, row, guessed: true, intent, quoted: null, ctx });
+    }
+  }
+  if (notInCalendar.length && !ctx.lookback) {
+    const what = su.postponed.length && su.cancelled.length ? 'Postponed or cancelled' : su.cancelled.length ? 'Cancelled' : 'Postponed';
+    note('skipped', { title: label, chat: chat.name, sender, detail: `${what}, not in your calendar so nothing to change: ${notInCalendar.join(', ')}` });
+  }
+  // sessions going ahead: invites (or nothing, if already in your calendar at that time)
+  const trial = inTrial(ctx.state);
+  const from = store.get().settings.sendFrom;
+  for (const [i, it] of su.goAhead.entries()) {
+    const key = `${baseKey}#go:${i}`;
+    if (isHandled(key, ctx.handled || undefined)) { ctx.already++; continue; }
+    const fields = { title: it.title, date: su.date || '', start: it.start || '', end: it.end || (it.start ? plusHour(it.start) : ''), allDay: false,
+      venue: it.venue || '', link: '', participants: '', description: it.note || '', endAuto: !it.endGiven, dateKind: su.dateKind };
+    if (ctx.lookback && !ctx.lookback.includePast && isOver(fields)) { ctx.past++; continue; }
+    const row = findSession(it, su.date);
+    if (row && row.start === new Date(`${fields.date}T${fields.start}:00+05:30`).toISOString()) {
+      ctx.skipped++;
+      if (!ctx.lookback) note('skipped', { title: row.title, when: row.when, chat: chat.name, sender, detail: 'Going ahead as in your calendar: nothing to change' });
+      continue;
+    }
+    let verdict = su.date && it.start && su.dateKind !== 'weekday' ? 'sure' : 'unsure';
+    let reason = !su.date ? 'No date given' : !it.start ? 'No time given' : su.dateKind === 'weekday' ? 'Gives a weekday, not a date: which week?' : 'From a schedule update: ready to send';
+    if (verdict === 'sure' && ctx.lookback) { verdict = 'unsure'; reason = `Found by looking back ${ctx.lookback.days} day${ctx.lookback.days === 1 ? '' : 's'}: ready to send, waiting for your OK`; }
+    if (verdict === 'sure' && trial) { verdict = 'unsure'; reason = `Trial period (first ${ctx.state.trialDays} days): ready to send, waiting for your OK`; }
+    if (verdict === 'sure' && !from) { verdict = 'unsure'; reason = 'Choose an account in "Send from" first'; }
+    if (verdict === 'sure' && !myIds().length) { verdict = 'unsure'; reason = 'Add your email IDs to "My IDs" first'; }
+    if (row && verdict === 'unsure') reason += ` (moves "${row.title}" from ${row.when})`;
+    const info = { chat: chat.name, jid: chat.jid, chatType: chat.type, sender, receivedAt: first.at, original, docs: [], key };
+    if (verdict === 'unsure') {
+      const pendingId = addPending({ ...info, kind: 'invite', reason, trial: trial && !ctx.lookback, meeting: fields, cancelOf: null, lookback: Boolean(ctx.lookback), updateOf: row ? row.uid : null });
+      if (!pendingId) { ctx.already++; continue; }
+      ctx.waiting++;
+      note('waiting', { title: fields.title, chat: chat.name, sender, detail: reason, pendingId });
+      continue;
+    }
+    try {
+      const r = await sendMeeting({ meeting: fields, to: myIds(), from, pasted: `${original}\n#${i}`, confirmResend: true, ...(row ? { updateOf: row.uid } : { updateChoice: 'new' }) });
+      if (!r.sent) throw new Error(r.message || 'Not sent');
+      sentlog.linkSources([key, first.key], r.uid);
+      ctx.done++;
+      note(r.updated ? 'updated' : 'sent', { title: fields.title, when: r.when, chat: chat.name, sender, detail: r.message });
+    } catch (e) {
+      const pendingId = addPending({ ...info, kind: 'invite', reason: `Couldn't send on its own: ${e.message}`, meeting: fields, cancelOf: null });
+      ctx.waiting++;
+      note('error', { title: fields.title, chat: chat.name, sender, detail: e.message });
+      if (pendingId) note('waiting', { title: fields.title, chat: chat.name, sender, detail: `Couldn't send on its own: ${e.message}`, pendingId });
+    }
+  }
 }
 
 // a meeting whose end has passed (IST); no date: not over
@@ -247,10 +369,10 @@ function replyPending({ msg, chat, row, guessed, intent, quoted, ctx }) {
   else reason = `${lead} ${about}: new date or time.`;
   if (!row) reason = intent === 'postpone' ? 'Says a meeting is postponed. Which one? Pick it below.' : reason + ' Pick the meeting below.';
   else if (guessed) reason += ' (Matched by title: check it is the right meeting.)';
-  addPending({ chat: chat.name, jid: chat.jid, chatType: chat.type, sender: msg.sender, receivedAt: msg.at, original: msg.text, docs: [], key: msg.key,
+  const pendingId = addPending({ chat: chat.name, jid: chat.jid, chatType: chat.type, sender: msg.sender, receivedAt: msg.at, original: msg.text, docs: [], key: msg.key,
     kind: 'reply', intent, reason, meeting, quoted: quoted || null, target: row ? { uid: row.uid, title: row.title, when: row.when, guessed: Boolean(guessed) } : null, choices: choicesNow() });
   ctx.waiting++;
-  note('waiting', { title: row ? row.title : (meeting.title || 'A meeting'), when: row ? row.when : '', chat: chat.name, sender: msg.sender, detail: reason });
+  note('waiting', { title: row ? row.title : (meeting.title || 'A meeting'), when: row ? row.when : '', chat: chat.name, sender: msg.sender, detail: reason, pendingId });
 }
 
 /** A reply to an earlier message. True when it was dealt with here (it is about a meeting sent or waiting). */
@@ -271,7 +393,7 @@ function handleReply(msg, chat, ctx) {
     x.replies = [...(x.replies || []).filter((r) => r.key !== msg.key), { key: msg.key, sender: msg.sender, at: msg.at, text: msg.text, intent }];
     savePending(l);
     ctx.waiting++;
-    note('waiting', { title: x.meeting.title, chat: chat.name, sender: msg.sender, detail: `Reply to an invite waiting for your OK: ${INTENT_LABEL[intent]}` });
+    note('waiting', { title: x.meeting.title, chat: chat.name, sender: msg.sender, detail: `Reply to an invite waiting for your OK: ${INTENT_LABEL[intent]}`, pendingId: x.id });
     return true;
   }
   replyPending({ msg, chat, row: target.row, guessed: target.guessed, intent, quoted, ctx });
@@ -321,6 +443,9 @@ async function handle(job, chat, ctx) {
   const hasDoc = job.msgs.some((x) => x.doc);
   const docs = job.msgs.filter((x) => x.doc).map((x) => x.doc.name);
   const text = job.msgs.map((x) => x.text).filter(Boolean).join('\n\n');
+  // one message about several sessions (some postponed, some going ahead)
+  const su = !hasDoc && !m.cancel ? readUpdate(text, ref) : null;
+  if (su) return handleUpdate(su, job, chat, ctx);
   // not a reply, but clearly about postponing or moving a meeting: wait for the user's OK, with the meeting to pick
   const strictIntent = !hasDoc && !m.cancel && job.msgs.length === 1 && MEETING_REF_RE.test(text) ? replyIntent(text, ref, true) : null;
   if (strictIntent) {
@@ -352,9 +477,10 @@ async function handle(job, chat, ctx) {
   if (verdict === 'sure' && !m.cancel && !myIds().length) { verdict = 'unsure'; reason = 'Add your email IDs to "My IDs" first'; }
 
   if (verdict === 'unsure') {
-    if (!addPending({ ...info, kind: m.cancel ? 'cancel' : 'invite', reason, trial: trial && c.verdict === 'sure', meeting: fields, cancelOf: m.cancelOf || null, lookback: Boolean(ctx.lookback) })) { ctx.already++; return; }
+    const pendingId = addPending({ ...info, kind: m.cancel ? 'cancel' : 'invite', reason, trial: trial && c.verdict === 'sure', meeting: fields, cancelOf: m.cancelOf || null, lookback: Boolean(ctx.lookback) });
+    if (!pendingId) { ctx.already++; return; }
     ctx.waiting++;
-    note('waiting', { title: m.cancel ? (m.cancelOf ? m.cancelOf.title : m.title) : m.title, chat: chat.name, sender: info.sender, detail: reason });
+    note('waiting', { title: m.cancel ? (m.cancelOf ? m.cancelOf.title : m.title) : m.title, chat: chat.name, sender: info.sender, detail: reason, pendingId });
     return;
   }
   try {
@@ -373,9 +499,10 @@ async function handle(job, chat, ctx) {
     ctx.done++;
     note(r.updated ? 'updated' : 'sent', { title: m.title, when: r.when, chat: chat.name, sender: info.sender, detail: r.message });
   } catch (e) {
-    addPending({ ...info, kind: m.cancel ? 'cancel' : 'invite', reason: `Couldn't send on its own: ${e.message}`, meeting: fields, cancelOf: m.cancelOf || null });
+    const pendingId = addPending({ ...info, kind: m.cancel ? 'cancel' : 'invite', reason: `Couldn't send on its own: ${e.message}`, meeting: fields, cancelOf: m.cancelOf || null });
     ctx.waiting++;
     note('error', { title: m.title, chat: chat.name, sender: info.sender, detail: e.message });
+    if (pendingId) note('waiting', { title: m.title, chat: chat.name, sender: info.sender, detail: `Couldn't send on its own: ${e.message}`, pendingId });
   }
 }
 
@@ -394,7 +521,7 @@ async function run({ now = new Date(), why = 'scheduled', lookback = null } = {}
   }
   running = (async () => {
     const s = state();
-    const ctx = { state: s, done: 0, waiting: 0, skipped: 0, ignored: 0, already: 0, past: 0, lookback, handled: lookback ? handledMap() : null };
+    const ctx = { state: s, done: 0, waiting: 0, skipped: 0, ignored: 0, already: 0, past: 0, read: 0, held: 0, chatsWithNew: 0, followUp: 0, lookback, handled: lookback ? handledMap() : null };
     try {
       if (watch.isEmpty()) throw new Error('No chats are being watched. Choose them in "Who\'s watched".');
       // only the watched list (chats you approved) is read; suggestions are only noted
@@ -411,7 +538,16 @@ async function run({ now = new Date(), why = 'scheduled', lookback = null } = {}
         let msgs = all.filter((x) => x.jid === w.jid && Date.parse(x.at) > Date.parse(startOf(w)));
         // hold back anything newer than 5 minutes, and the rest of its burst with it
         const young = msgs.filter((x) => Date.parse(x.at) > cutoff);
-        if (young.length) { const t = Date.parse(young[0].at) - BURST_MIN * 60000; msgs = msgs.filter((x) => Date.parse(x.at) <= Math.min(cutoff, t)); }
+        if (young.length) {
+          const t = Date.parse(young[0].at) - BURST_MIN * 60000;
+          const kept = msgs.filter((x) => Date.parse(x.at) <= Math.min(cutoff, t));
+          ctx.held += msgs.length - kept.length;
+          const ready = Date.parse(young[young.length - 1].at) + SETTLE_MIN * 60000 + 30000;
+          ctx.followUp = Math.max(ctx.followUp || 0, ready);
+          msgs = kept;
+        }
+        ctx.read += msgs.length;
+        if (msgs.length) ctx.chatsWithNew++;
         if (!msgs.length) continue;
         // replies to an invite (sent or waiting) are handled on their own; the rest as before
         const rest = msgs.filter((x) => !(x.replyTo && x.text && x.text.trim() && handleReply(x, w, ctx)));
@@ -430,7 +566,10 @@ async function run({ now = new Date(), why = 'scheduled', lookback = null } = {}
       note('lookback', { title: `Looked back ${lookback.days} day${lookback.days === 1 ? '' : 's'}`, detail: bits.join(' · ') });
     }
     s.lastRun = now.toISOString();
-    s.lastResult = { why, done: ctx.done, waiting: ctx.waiting, skipped: ctx.skipped, ignored: ctx.ignored, already: ctx.already, past: ctx.past, lookback: lookback ? lookback.days : null, error: s.lastError };
+    // held back as too new: look again as soon as they are 5 minutes old
+    s.followUp = ctx.followUp ? new Date(ctx.followUp).toISOString() : (s.followUp && Date.parse(s.followUp) > now.getTime() ? s.followUp : null);
+    s.lastResult = { why, done: ctx.done, waiting: ctx.waiting, skipped: ctx.skipped, ignored: ctx.ignored, already: ctx.already, past: ctx.past,
+      read: ctx.read, held: ctx.held, chats: ctx.chatsWithNew, followUp: s.followUp, lookback: lookback ? lookback.days : null, error: s.lastError };
     saveState(s);
     store.log(`Automatic run (${why}): ${ctx.done} done, ${ctx.waiting} waiting, ${ctx.skipped} skipped${s.lastError ? ', error: ' + s.lastError : ''}`);
     return s.lastResult;
@@ -461,7 +600,7 @@ function configure({ enabled, schedule } = {}) {
 function status(now = new Date()) {
   const s = state();
   const trialEnds = s.trialStart ? new Date(Date.parse(s.trialStart) + s.trialDays * 864e5).toISOString() : null;
-  return { enabled: s.enabled, trial: inTrial(s, now), trialEnds, lastRun: s.lastRun, lastResult: s.lastResult, lastError: s.lastError,
+  return { followUp: s.enabled ? s.followUp || null : null, enabled: s.enabled, trial: inTrial(s, now), trialEnds, lastRun: s.lastRun, lastResult: s.lastResult, lastError: s.lastError,
     nextRun: s.enabled ? (nextRun(now, s.schedule) ? nextRun(now, s.schedule).toISOString() : null) : null, schedule: s.schedule,
     watching: (watch.cached() && watch.cached().counts) ? watch.cached().counts.groups + watch.cached().counts.people : (watch.isEmpty() ? 0 : null),
     watchCounts: watch.cached() ? watch.cached().counts : null, hasRules: !watch.isEmpty(), waiting: pendingList().length, sendFrom: store.get().settings.sendFrom, myIds: myIds() };
@@ -478,6 +617,7 @@ async function decideReply(p, { action, meeting, target }) {
     savePending(pendingList().filter((x) => x.id !== p.id));
     sentlog.linkSources(p.key, r.uid || row.uid);
     markHandled(p.key);
+    resolveNote(p.id, type, r.title || row.title);
     note(type, { title: r.title || row.title, when: r.when, chat: p.chat, sender: p.sender, detail: detail + ' (with your OK)' });
     return { done: true, ...r };
   };
@@ -504,6 +644,7 @@ async function decide(id, { action, meeting, updateChoice, target } = {}) {
   if (action === 'ignore') {
     savePending(l.filter((x) => x !== p));
     markHandled(p.key);
+    resolveNote(p.id, 'ignored');
     note('ignored', { title: p.meeting.title, chat: p.chat, sender: p.sender, detail: 'Ignored by you' });
     return { done: true };
   }
@@ -514,14 +655,17 @@ async function decide(id, { action, meeting, updateChoice, target } = {}) {
     const r = await cancelMeeting({ uid: p.cancelOf.uid, from });
     savePending(pendingList().filter((x) => x.id !== id));
     markHandled(p.key);
+    resolveNote(p.id, 'cancelled', r.title);
     note('cancelled', { title: r.title, when: r.when, chat: p.chat, sender: p.sender, detail: r.message + ' (with your OK)' });
     return { done: true, ...r };
   }
   const fields = { ...p.meeting, ...(meeting || {}) };
-  const r = await sendMeeting({ meeting: fields, to: myIds(), from, pasted: p.original, fileNames: p.docs, confirmResend: true, updateChoice });
+  const moves = p.updateOf && sentlog.active(p.updateOf) ? { updateOf: p.updateOf } : { updateChoice };
+  const r = await sendMeeting({ meeting: fields, to: myIds(), from, pasted: p.original, fileNames: p.docs, confirmResend: true, ...moves });
   if (!r.sent) return r; // possibleUpdate: the page asks "Is this an update?" and sends again with the answer
   sentlog.linkSources(p.key, r.uid);
   savePending(pendingList().filter((x) => x.id !== id));
+  resolveNote(p.id, r.updated ? 'updated' : 'sent', fields.title);
   note(r.updated ? 'updated' : 'sent', { title: fields.title, when: r.when, chat: p.chat, sender: p.sender, detail: r.message + ' (with your OK)' });
   return { done: true, ...r };
 }
@@ -530,11 +674,14 @@ async function decide(id, { action, meeting, updateChoice, target } = {}) {
 let timer = null;
 function startScheduler() {
   if (timer) return;
-  const tick = () => { if (isDue()) run({ why: 'scheduled' }).catch((e) => store.log('Automatic run failed:', e.message)); };
+  const tick = () => {
+    const why = isDue() ? 'scheduled' : followUpDue() ? 'follow-up' : null;
+    if (why) run({ why }).catch((e) => store.log('Automatic run failed:', e.message));
+  };
   timer = setInterval(tick, 60000);
   timer.unref?.();
   setTimeout(tick, 5000).unref?.();
 }
 
-module.exports = { run, status, configure, decide, classify, replyIntent, findTarget, LOOKBACK_MAX, isDue, latestDue, nextRun, cleanSchedule, startScheduler, setWhatsApp, whatsapp,
+module.exports = { activityView, run, status, configure, decide, classify, replyIntent, findTarget, LOOKBACK_MAX, isDue, followUpDue, latestDue, nextRun, cleanSchedule, startScheduler, setWhatsApp, whatsapp,
   saveWatch, watch, pendingList, activity, DEFAULT_SCHEDULE, SETTLE_MIN };

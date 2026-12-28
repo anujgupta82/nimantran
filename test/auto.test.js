@@ -36,7 +36,10 @@ test('Sure / unsure / ignore', () => {
   assert.equal(verdict('Sync with vendor Thursday 3 pm, Room 5'), 'unsure');                 // which Thursday?
   assert.equal(verdict('Discussion on Example bid, 12 PM, CEO Office'), 'unsure');           // no date
   assert.equal(verdict('Meeting with Example team is postponed to 2 January 2027, 3pm'), 'unsure');
-  assert.equal(verdict('Can we meet tomorrow at 3 pm?'), 'ignore');                          // a question
+  assert.equal(verdict('Can we meet tomorrow at 3 pm?'), 'unsure');                          // a question about a meeting: asked, never dropped
+  assert.equal(verdict('Any update on the file?'), 'ignore');                                // a question, no meeting
+  // meeting words and a time are never dropped silently, even with "share the …" (once read as a deadline)
+  assert.notEqual(verdict('Presentations today 3 pm. We will share the revised schedule shortly.'), 'ignore');
   assert.equal(verdict('Please submit the report by 5 pm on 24 December 2026'), 'ignore');   // a deadline
   assert.equal(verdict('Meeting starts in 10 mins'), 'ignore');                              // a reminder
   assert.equal(verdict('Ok sir, noted'), 'ignore');

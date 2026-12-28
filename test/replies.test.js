@@ -64,10 +64,12 @@ test('Replies: postponed, then moved, then cancelled; each only with your OK', {
 
   // the invite goes out on its own
   wa.message({ jid: GROUP, member: PA, at: at(1), id: 'INVITE000000000001', text: 'Dear all,\n\nExample review & RTI\n30 December 2099\n4:00 – 5:00pm\nVenue: Room 5' });
+  wa.message({ jid: GROUP, member: HEAD, at: at(1.5), text: 'Yes mam 👍🏻' });   // a short reply in the same burst: not part of the invite
   wa.message({ jid: GROUP, member: PA, at: at(10), id: 'HELLO0000000000001', text: 'Good morning all' });
   let r = await auto.run({ now: new Date(at(30)) });
   assert.equal(r.done, 1);
   const uid = uidOf(calls[0].ics);
+  assert.match(calls[0].ics, /SUMMARY:Example review & RTI\r?\n/);
 
   // a reply saying "later": waits for your OK, about that meeting; "Noted" and a reply to small talk change nothing
   wa.message({ jid: GROUP, member: HEAD, at: at(40), replyTo: 'INVITE000000000001', text: 'We will have this meeting later @all, I will separately discuss the RTI in the evening over phone' });
@@ -164,6 +166,15 @@ test('Replies: postponed, then moved, then cancelled; each only with your OK', {
   assert.equal(pending[0].replies.length, 1);
   assert.equal(pending[0].replies[0].intent, 'postpone');
   assert.equal(calls.length, 7, 'still nothing sent without your OK');
+  // Activity says how each waiting item ended, or that it is still waiting
+  const view = auto.activityView();
+  const waits = view.filter((a) => a.type === 'waiting');
+  assert.ok(waits.some((a) => a.outcome === 'postponed'));
+  assert.ok(waits.some((a) => a.outcome === 'updated'));
+  assert.ok(waits.some((a) => a.outcome === 'cancelled'));
+  assert.ok(waits.some((a) => a.outcome === 'ignored'));
+  assert.ok(waits.some((a) => a.open && a.pendingId === pending[0].id));
+  assert.ok(Date.parse(view[0].at) >= Date.parse(view[view.length - 1].at), 'newest first');
   const types = auto.activity().map((a) => a.type);
   for (const t of ['postponed', 'updated', 'cancelled', 'waiting']) assert.ok(types.includes(t), `activity has "${t}"`);
 });
