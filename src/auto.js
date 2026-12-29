@@ -275,9 +275,9 @@ async function handleUpdate(su, job, chat, ctx) {
   const mins = (hm) => { const [h, m] = hm.split(':').map(Number); return h * 60 + m; };
   const hm = (x) => `${String(Math.floor(x / 60)).padStart(2, '0')}:${String(x % 60).padStart(2, '0')}`;
   const sessions = [
-    ...su.goAhead.map((it, i) => ({ it, key: `${baseKey}#go:${i}`, tentative: false,
+    ...su.goAhead.map((it, i) => ({ it, key: `${baseKey}#go:${i}`, tentative: Boolean(it.tentative), oldDate: su.oldDate,
       fields: { title: it.title, date: su.date || '', start: it.start || '', end: it.end || (it.start ? plusHour(it.start) : ''), allDay: false,
-        venue: it.venue || '', link: '', participants: '', description: it.note || '', endAuto: !it.endGiven, dateKind: su.dateKind } })),
+        venue: it.venue || '', link: '', participants: '', description: it.note || '', endAuto: !it.endGiven, dateKind: su.dateKind, tentative: Boolean(it.tentative) } })),
     ...moved.map((it) => {
       // the new date and/or time; what isn't given stays as it was (and the meeting keeps its length)
       const len = it.start && it.end ? mins(it.end) - mins(it.start) : 60;
@@ -292,8 +292,9 @@ async function handleUpdate(su, job, chat, ctx) {
   for (const { it, key, fields, tentative, oldDate } of sessions) {
     if (isHandled(key, ctx.handled || undefined)) { ctx.already++; continue; }
     if (ctx.lookback && !ctx.lookback.includePast && isOver(fields)) { ctx.past++; continue; }
-    const row = findSession(it, tentative ? oldDate : su.date) || (tentative && fields.date !== oldDate ? findSession(it, fields.date) : null);
-    if (row && tentative && !fields.venue) { const d = sentlog.details(row.uid) || {}; fields.venue = d.venue || ''; fields.link = d.link || ''; }
+    // an invite already sent for this session: on its old date (moved) or on the date it now has
+    const row = (oldDate ? findSession(it, oldDate) : null) || findSession(it, fields.date) || (!oldDate && tentative ? findSession(it, su.date) : null);
+    if (row && !fields.venue) { const d = sentlog.details(row.uid) || {}; fields.venue = d.venue || ''; fields.link = fields.link || d.link || ''; }
     if (row && row.start === new Date(`${fields.date}T${fields.start}:00+05:30`).toISOString()) {
       ctx.skipped++;
       if (!ctx.lookback) note('skipped', { title: row.title, when: row.when, chat: chat.name, sender, detail: 'Going ahead as in your calendar: nothing to change' });

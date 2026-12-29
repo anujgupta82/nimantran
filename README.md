@@ -6,6 +6,8 @@ Meeting invites often come as WhatsApp messages or forwarded PDFs, not as calend
 
 **What it is:** a simple utility that runs in your browser. Paste a meeting invite, check the details it fills in, click **Send invite**, and the meeting shows up in your calendar. You can choose/set any email id to make this utility work
 
+**New in version 1.9: rescheduled lists.** "Rescheduled from 28-12-2026 to 30-12-2026" now takes the **new** date (a plain "28 to 30 Dec" is still a range). Lists of sessions get full titles ("Presentation: M/s A – RFQ 9 – …") from the line above them, a "📍 Online / Venue" line below them becomes the place, a session "(subject to confirmation)" becomes a **tentative** invite, and invites already sent for the old date move to the new one instead of being sent twice.
+
 **New in version 1.8: feedback.** On anything in **Needs your OK** that should never have been picked up, click **👎 Not an invite** (with a reason, if you like): messages much like it aren't asked about again. A new **Feedback** page lists what you marked (with undo), lets you paste a message that was **missed** to see how Nimantran reads it, and downloads everything as a text file to share, so each case can be fixed and tested. Also: an announcement with a date in one sentence and "call the helpdesk" in another is no longer taken for a meeting.
 
 **New in version 1.7: postponed to a new time.** In a schedule update, a session "postponed to 30 Dec, 4 PM" (or "→ 4:00 PM") becomes a **tentative** invite at the new date and time. A session only "postponed", with no new date or time, changes nothing.
@@ -81,6 +83,7 @@ Every row below is a test that runs a made-up WhatsApp file through the whole of
 | A PDF or Word invitation; one not yet downloaded waits and is read once it is | ✓ |
 | An invite split over two messages; two invites a minute apart | ✓ |
 | Several meetings in one message, one per line under "Tomorrow's meetings:" / "Schedule for …" | ✓ each one |
+| "Rescheduled from 28-12 to 30-12" (a list or one meeting): the new date; already-sent invites move |  ✓ |
 | A schedule update: "❌ Postponed: … ✅ Will go ahead: …" | ✓ (postponed to a new date or time: a tentative invite) |
 | Replies: "moved to 5 pm", "we will have this meeting later", "this stands cancelled" | ✓ waits |
 | "Reminder: … today at 4 pm" for a meeting you never got (one already in your calendar is not sent twice) | ✓ |
@@ -706,7 +709,7 @@ The file is made from the tests, so it always matches the code. To make it again
 
 ```
 npm install
-npm test                         # 121 checks: reading messages, PDFs, the page's API, sending (stand-in for Mail), automatic mode, who's watched, replies, look back, and 40 ways an invite could be missed (test/misses.test.js, made-up WhatsApp file)
+npm test                         # 123 checks: reading messages, PDFs, the page's API, sending (stand-in for Mail), automatic mode, who's watched, replies, look back, and 40 ways an invite could be missed (test/misses.test.js, made-up WhatsApp file)
 npm run test-cases               # writes docs/test-cases.txt: each test message and what Nimantran read from it
 INVITE_NO_MAIL=1 npm start       # run without Mail, e.g. on Linux; open http://localhost:3210
 ```

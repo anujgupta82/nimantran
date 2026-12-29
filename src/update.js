@@ -10,7 +10,7 @@
  *   item: { name, start, end, endGiven, venue, note, title }
  * Only messages with a marked line (❌ / ✅ / "Postponed:" / "Will go ahead:" …) count.
  */
-const { findWhen } = require('./parser');
+const { findWhen, dropOldDate } = require('./parser');
 
 const STOP_MARK = /^\s*(?:[❌✖✗🚫⛔🔴]\uFE0F?\s*)?(postponed|deferred|cancell?ed|called off|stands? cancell?ed|not (?:be )?held|on hold)\b\s*[:\-–—]?\s*/iu;
 const STOP_EMOJI = /^\s*[❌✖✗🚫⛔🔴]\uFE0F?\s*/u;
@@ -138,6 +138,35 @@ function readList(text, received = new Date()) {
   const header = lines.slice(0, timed[0].i).filter(Boolean).filter((l) => !/^(dear|hi|hello|respected)\b.{0,30}[,.]?$/i.test(l)).join(' ');
   if (!LIST_HEAD_RE.test(header) || /\bagenda\b/i.test(header)) return null;
   const hw = findWhen(header, received);
+  // the date it moved from ("rescheduled from 28-12-2026 to …"), to find invites already sent for these sessions
+  const fromM = /\bfrom\s+([^\n]{4,40}?)\s+to\b/i.exec(header);
+  const oldDate = fromM && /\b(re-?schedul\w*|moved|shifted|postponed|preponed|deferred)\b/i.test(header) ? findWhen(fromM[1], received).date : null;
+  // what the sessions are ("The RFQ 9 – Example Services presentations by …" / "technical presentations for RFQ 9 – …")
+  const KIND_RE = /(presentation|meeting|review|session|demo|interview|discussion|call|briefing|workshop)s?\b/i;
+  let kind = '', topic = '';
+  const before = /^(?:dear\s+\w+[,.]?\s*)?(?:the\s+)?(.{3,90}?)\s+((?:technical\s+)?(?:presentation|meeting|review|session|demo|interview|discussion|briefing|workshop)s?)\b\s+(?:by|of|with|for)\b/i.exec(dropOldDate(header));
+  if (before && /[a-z]{3,}/i.test(before[1]) && !/\b(today|tomorrow|yesterday|following|these|our|the)\b'?s?$/i.test(before[1].trim())) {
+    kind = before[2]; topic = cut(before[1].replace(/\b(?:today|tomorrow)'?s\b/gi, ' '));
+  } else if (KIND_RE.test(header)) {
+    const sj = subjectOf(header);
+    if (sj.topic && !/\b(today|tomorrow|date|week)\b/i.test(sj.topic)) { kind = sj.kind; topic = sj.topic; }
+  }
+  kind = kind ? kind.replace(/s$/i, '') : '';
+  kind = kind ? kind[0].toUpperCase() + kind.slice(1).toLowerCase() : '';
+  const titled = (name) => {
+    if (!topic) return name;
+    const head = !kind || name.toLowerCase().includes(kind.split(' ').pop().toLowerCase()) ? name : `${kind}: ${name}`;
+    return `${head} – ${topic}`;
+  };
+  // lines after the list ("📍 Online: the Teams link already shared will continue to work"): the place, and a note
+  const lastItem = timed[timed.length - 1].i;
+  const after = lines.slice(lastItem + 1);
+  const signOff = after.findIndex((l) => /^(regards|thanks|thank you|warm regards|best regards|best|sincerely|yours)\b/i.test(l));
+  const foot = (signOff >= 0 ? after.slice(0, signOff) : after).filter(Boolean).slice(0, 3);
+  const placeLine = foot.find((l) => /^\s*(?:📍|venue\s*:|place\s*:|location\s*:|online\s*:)/iu.test(l));
+  const footVenue = placeLine ? cut(placeLine.replace(/^\s*📍\s*/u, '').replace(/^(?:venue|place|location)\s*:\s*/i, ''))
+    .replace(/^online\s*:\s*.*\b(teams|meet|zoom|webex)\b.*$/i, (m, app) => `Online (${app[0].toUpperCase() + app.slice(1)} link shared by e-mail)`) : '';
+  const footNote = foot.filter((l) => !/^\s*[-–—]+\s*$/.test(l)).join('\n');
   const items = timed.map(({ l }) => {
     const w = findWhen(l, received);
     let venue = (/\(([^)]*)\)\s*$/.exec(l) || [])[1] || '';
@@ -145,13 +174,19 @@ function readList(text, received = new Date()) {
     // "Budget review 11 am, Room 2": what follows the comma after the time is the place
     const m = !venue && new RegExp(`^(.*?(?:${TIME_RE.source}).*?),\\s*(.+)$`, 'i').exec(line);
     if (m && !TIME_RE.test(m[2])) { venue = cut(m[2]); line = m[1]; }
+    // "(subject to the bidder's confirmation)", "(tentative)", "TBC": not confirmed yet → a tentative invite
+    const tentative = /\b(subject to|tentative(?:ly)?|tbc|to be confirmed|provisional)\b/i.test(l);
+    line = line.replace(/\((?:[^)]*\b(?:subject to|tentative|tbc|to be confirmed|provisional)\b[^)]*)\)/gi, ' ');
+    if (tentative && /\b(subject to|tentative|tbc|to be confirmed|provisional)\b/i.test(venue)) venue = '';
     const title = cut(line.replace(new RegExp(TIME_RE.source, 'gi'), ' ').replace(/\b(?:IST|onwards)\b/gi, ' ')
       .replace(/^\s*(?:[–—\-:]|to)\s*|\s*(?:[–—\-:]|to)\s*(?=[–—\-:])/gi, ' ').replace(/^\W+/, ''));
-    return { name: title, title, start: w.start, end: w.end, endGiven: w.endGiven, venue, note: '', date: w.date };
+    const conf = tentative ? (/\(([^)]*\b(?:subject to|tentative|tbc|to be confirmed|provisional)\b[^)]*)\)/i.exec(l) || [])[1] : '';
+    return { name: title, title: titled(title), start: w.start, end: w.end, endGiven: w.endGiven, venue: venue || footVenue,
+      note: [conf ? `Tentative: ${conf}.` : '', footNote].filter(Boolean).join('\n'), date: w.date, tentative };
   }).filter((x) => x.title && x.start);
   if (items.length < 2) return null;
   const date = hw.date || (items.every((x) => x.date && x.date === items[0].date) ? items[0].date : null);
-  return { date, dateKind: hw.date ? hw.dateKind : 'written', kind: '', subject: '', goAhead: items, postponed: [], cancelled: [], list: true };
+  return { date, dateKind: hw.date ? hw.dateKind : 'written', oldDate, kind, subject: topic, goAhead: items, postponed: [], cancelled: [], list: true };
 }
 
 module.exports = { readUpdate, readList };

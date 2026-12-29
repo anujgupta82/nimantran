@@ -432,7 +432,7 @@ function parse(rawText, opts = {}) {
     .split('\n').filter((l) => !isHeaderLine(l.trim()))
     // "4:00pm onwards", "3 pm sharp": the word says nothing more than the time
     .map((l) => l.replace(/((?:\d\s*(?:a\.?\s?m|p\.?\s?m|hrs?)\.?)|\d[:.]\d{2})\s*(onwards?|sharp)\b/gi, '$1'))
-    .map(splitCommaLine).join('\n');
+    .map(splitCommaLine).map(dropOldDate).join('\n');
 
   const withoutPrefix = noUrl.split('\n').map((l) => l.replace(CHANGE_PREFIX_RE, '')).join('\n');
   if (CHANGE_WORDS.test(withoutPrefix)) {
@@ -648,8 +648,18 @@ function splitNumbered(text) {
  * received: when the reply came (Date). Returns { date: 'YYYY-MM-DD' | null, dateKind, start: 'HH:MM' | null,
  * end: 'HH:MM' | null, endGiven } — null parts were not in the reply.
  */
+// "rescheduled from 28-12-2026 to Wednesday, 30-12-2026": the date after "to" is the meeting's; the one after "from"
+// is the old one. Only when the text says it moved (a plain "workshop 28 to 30 Dec" is a range, left alone).
+const MOVED_WORDS_RE = /\b(re-?schedul\w*|moved|shifted|postponed|preponed|deferred|changed|advanced)\b/i;
+function dropOldDate(text) {
+  if (!MOVED_WORDS_RE.test(text)) return text;
+  return String(text)
+    .replace(/\bfrom\s+([^\n]{4,40}?)\s+(?=to\b)/gi, (m, old) => (/\d|\b(today|tomorrow|mon|tue|wed|thu|fri|sat|sun)/i.test(old) ? '' : m))
+    .replace(/\binstead of\s+[^\n,.;]{4,40}/gi, ' ');
+}
+
 function findWhen(text, received) {
-  const clean = stripFormatting(normalise(String(text || ''))).replace(URL_RE, ' ');
+  const clean = dropOldDate(stripFormatting(normalise(String(text || ''))).replace(URL_RE, ' '));
   const ref = istParts(received || new Date());
   const hit = findDate(clean, ref).first;
   let date = null, dateKind = 'none';
@@ -665,4 +675,4 @@ function findWhen(text, received) {
   return { date, dateKind, start: t ? hm(t.start) : null, end: t && t.explicitEnd ? hm(t.end) : null, endGiven: Boolean(t && t.explicitEnd) };
 }
 
-module.exports = { splitNumbered, parse, fmtIST, describeWhen, istToDate, findWhen };
+module.exports = { splitNumbered, parse, fmtIST, describeWhen, istToDate, findWhen, dropOldDate };

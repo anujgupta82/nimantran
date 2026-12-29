@@ -5,7 +5,9 @@ const { buildInvite } = require('./invite');
 const sentlog = require('./sentlog');
 
 // "Reminder: Budget review" → "Budget review"
-const bareTitle = (t) => (t ? String(t).replace(/^\s*(?:gentle\s+)?reminder\s*[:\-–—]\s*/i, '').trim() || t : t);
+// … and "Review meeting moved to" → "Review meeting" (the change words belong to the message, not the title)
+const bareTitle = (t) => (t ? String(t).replace(/^\s*(?:gentle\s+)?reminder\s*[:\-–—]\s*/i, '')
+  .replace(/\s+(?:(?:has|have)\s+been\s+|is\s+|are\s+|now\s+)?(?:re-?scheduled|moved|shifted|postponed|preponed|deferred|changed)(?:\s+(?:to|from|on))?\s*$/i, '').trim() || t : t);
 function meetingFromParse(p, job) {
   const base = { original: job.originalText, files: job.attachments, received: p.received || null };
   if (p.status !== 'ok' && !p.noDate) return { ...base, status: p.status, reason: p.reason || null, cancel: Boolean(p.cancel), title: bareTitle(p.title) || null };

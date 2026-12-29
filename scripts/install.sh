@@ -65,8 +65,10 @@ elif [ -n "$RUNNING" ]; then
 else
   echo "Installed version $NEW_VERSION. It isn't answering yet: open the Nimantran app from Applications."
 fi
-echo "This download was version $NEW_VERSION. If you expected a newer one, your browser may have saved the new"
-echo "download as \"nimantran-mac (1).zip\" (or (2), (3)...): unzip that file instead."
+if [ "$RUNNING" != "$NEW_VERSION" ]; then
+  echo "This download was version $NEW_VERSION. If you expected a newer one, your browser may have saved the new"
+  echo "download as \"nimantran-mac (1).zip\" (or (2), (3)...): unzip that file instead."
+fi
 echo ""
 echo "Open it: click the Nimantran icon in the Dock, or go to http://localhost:3210"
 if [ "${MOVED:-0}" = "1" ]; then

@@ -161,3 +161,65 @@ test('Postponed to a new date or time: a tentative invite there; no new time: no
   assert.equal(fresh.length, 4);
   assert.equal(r.waiting, 0);
 });
+
+const RESCHEDULED = `Dear Sirs,
+
+The RFQ 9 – Example AI Services presentations by M/s Echo Labs, M/s Foxtrot and M/s Golf Tech have been rescheduled from 28-12-2099 to Wednesday, 30-12-2099, in the same time slots:
+
+• M/s Echo Labs – 11:00 AM – 12:00 PM
+• M/s Foxtrot – 12:15 PM – 1:15 PM
+• M/s Golf Tech – 1:45 PM – 2:45 PM (subject to the bidder's confirmation)
+
+📍 Online: The Teams link already shared by e-mail will continue to work.
+
+Regards,
+Office PA`;
+
+test('"Rescheduled from 28-12 to 30-12": the new date, full titles, the place, tentative when "subject to confirmation"', () => {
+  const { readList } = require('../src/update');
+  const u = readList(RESCHEDULED, new Date('2099-12-28T12:53:00+05:30'));
+  assert.equal(u.date, '2099-12-30');
+  assert.equal(u.oldDate, '2099-12-28');
+  assert.deepEqual(u.goAhead.map((x) => [x.title, x.start, x.end, x.tentative]), [
+    ['Presentation: M/s Echo Labs – RFQ 9 – Example AI Services', '11:00', '12:00', false],
+    ['Presentation: M/s Foxtrot – RFQ 9 – Example AI Services', '12:15', '13:15', false],
+    ['Presentation: M/s Golf Tech – RFQ 9 – Example AI Services', '13:45', '14:45', true],
+  ]);
+  assert.equal(u.goAhead[0].venue, 'Online (Teams link shared by e-mail)');
+  assert.doesNotMatch(u.goAhead[0].note, /Office PA|Regards/);
+  // a single message too; and a plain range is still a range
+  const { findWhen } = require('../src/parser');
+  assert.equal(findWhen('Review meeting moved from 29 Dec to 31 Dec 2099, 4 pm', new Date('2099-12-28T09:00:00+05:30')).date, '2099-12-31');
+  assert.equal(findWhen('Workshop from 28 Dec to 30 Dec 2099, 10 am', new Date('2099-12-28T09:00:00+05:30')).date, '2099-12-28');
+});
+
+test('A rescheduled list: invites sent for the old date move to the new one; the rest are new', { skip: !hasSqlite && 'sqlite3 not installed' }, async () => {
+  const calls = [];
+  senders.setSender(createMacMail({ run: async (script, args) => { if (script === SEND_SCRIPT) calls.push(fs.readFileSync(args[2], 'utf8').replace(/\r\n /g, '')); return script === LIST_SCRIPT ? 'Gmail\tme@example.com\tTest User\n' : 'ok'; }, outbox: path.join(store.DATA, 'outbox') }));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fake-wa-resched-'));
+  const G = '120363000000000084@g.us';
+  const PA = { jid: '100000000000084@lid', name: 'Office PA' };
+  const wa = createFakeWhatsApp(dir).chat(G, 'Example bid group');
+  auto.setWhatsApp(createWhatsApp({ dir, snapshotDir: path.join(dir, 'snap') }));
+  auto.saveWatch([{ jid: G, name: 'Example bid group', type: 'group' }]);
+  const t0 = Date.now() + 6 * 864e5;
+  const at = (min) => t0 + min * 60000;
+  // Echo Labs was sent for 28-12 at 11:00
+  wa.message({ jid: G, member: PA, at: at(1), text: 'Presentation: M/s Echo Labs – RFQ 9\n28 December 2099\n11:00 am – 12:00 pm\nVenue: Room 9' });
+  await auto.run({ now: new Date(at(20)) });
+  const echoUid = /UID:(\S+)/.exec(calls[calls.length - 1])[1];
+  const before = calls.length;
+  wa.message({ jid: G, member: PA, at: at(30), text: RESCHEDULED });
+  const r = await auto.run({ now: new Date(at(50)) });
+  const fresh = calls.slice(before);
+  assert.equal(fresh.length, 3, JSON.stringify(r));
+  const by = (n) => fresh.find((c) => c.includes(`M/s ${n}`));
+  assert.match(by('Echo Labs'), new RegExp(`UID:${echoUid}`));          // moved, not a second invite
+  assert.match(by('Echo Labs'), /DTSTART:20991230T053000Z/);
+  assert.match(by('Echo Labs'), /SEQUENCE:1/);
+  assert.match(by('Foxtrot'), /DTSTART:20991230T064500Z/);
+  assert.match(by('Foxtrot'), /STATUS:CONFIRMED/);
+  assert.match(by('Golf Tech'), /DTSTART:20991230T081500Z/);
+  assert.match(by('Golf Tech'), /STATUS:TENTATIVE/);
+  assert.match(by('Golf Tech'), /subject to the bidder's confirmation/);
+});
